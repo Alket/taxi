@@ -4,15 +4,19 @@ import * as React from "react"
 import useSWR from "swr"
 import { toast } from "sonner"
 import {
+  AlertCircleIcon,
   BanknoteIcon,
   CalendarClockIcon,
+  CarIcon,
+  CheckIcon,
   ChevronDownIcon,
-  LuggageIcon,
+  CopyIcon,
   MailIcon,
   MapPinIcon,
   PencilIcon,
   PhoneIcon,
   PlaneIcon,
+  RefreshCwIcon,
   ShieldCheckIcon,
   StickyNoteIcon,
   Trash2Icon,
@@ -96,10 +100,13 @@ export function BookingDetail({
   onMutated: () => void
 }) {
   const { canDelete, isAdmin } = useAdminSession()
-  const { data, isLoading, mutate } = useSWR<{ booking: BookingDetail }>(
+  const { data, error, isLoading, isValidating, mutate } = useSWR<{
+    booking: BookingDetail
+  }>(
     bookingId && open ? `/api/admin/bookings/${bookingId}` : null,
     fetcher,
   )
+  const [copiedRef, setCopiedRef] = React.useState(false)
 
   const booking = data?.booking ?? null
 
@@ -108,43 +115,119 @@ export function BookingDetail({
     onMutated()
   }
 
+  async function copyRef(code: string) {
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopiedRef(true)
+      toast.success(`Copied ${code}`)
+      window.setTimeout(() => setCopiedRef(false), 1800)
+    } catch {
+      toast.error("Failed to copy reference code.")
+    }
+  }
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        className="h-dvh max-w-none gap-0 rounded-none border-0 p-0 sm:max-w-lg sm:border-l sm:data-[side=right]:max-w-lg"
+        className="flex h-dvh max-w-none flex-col gap-0 rounded-none border-0 p-0 sm:max-w-xl sm:border-l sm:data-[side=right]:max-w-xl"
       >
         {isLoading ? (
-          <div className="flex flex-col gap-4 p-4">
-            <Skeleton className="h-8 w-40" />
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-32 w-full" />
-            <Skeleton className="h-24 w-full" />
+          <div className="flex flex-col gap-4 p-5">
+            <div className="flex items-center gap-2">
+              <Skeleton className="h-6 w-28" />
+              <Skeleton className="h-5 w-20 rounded-full" />
+            </div>
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-32 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-28 w-full rounded-xl" />
+          </div>
+        ) : error ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+            <AlertCircleIcon className="size-8 text-destructive" aria-hidden />
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                Couldn’t load booking details
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {(error as Error).message || "Check your connection and retry."}
+              </p>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void mutate()}
+              disabled={isValidating}
+            >
+              <RefreshCwIcon
+                className={cn("size-3.5", isValidating && "animate-spin")}
+                data-icon="inline-start"
+              />
+              Retry
+            </Button>
           </div>
         ) : booking ? (
           <>
-            <SheetHeader className="border-b p-4 pr-12">
-              <div className="flex items-center gap-2">
-                <SheetTitle className="font-mono text-sm">
-                  {booking.referenceCode}
-                </SheetTitle>
+            <SheetHeader className="shrink-0 space-y-2 border-b bg-muted/20 px-4 py-3.5 pr-12 sm:px-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void copyRef(booking.referenceCode)}
+                  title="Copy reference code"
+                  className="group inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 -ml-1.5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <SheetTitle className="font-mono text-sm font-semibold tracking-tight">
+                    {booking.referenceCode}
+                  </SheetTitle>
+                  {copiedRef ? (
+                    <CheckIcon className="size-3.5 text-success" aria-hidden />
+                  ) : (
+                    <CopyIcon
+                      className="size-3.5 text-muted-foreground opacity-70 transition-opacity group-hover:opacity-100"
+                      aria-hidden
+                    />
+                  )}
+                </button>
                 <BookingStatusBadge status={booking.status} />
+                <PaymentStatusBadge status={booking.paymentStatus} />
               </div>
-              <SheetDescription>
-                {DIRECTION_LABELS[booking.direction]}
-              </SheetDescription>
+
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <SheetDescription className="text-xs text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    {booking.customer.name}
+                  </span>
+                  {" · "}
+                  {DIRECTION_LABELS[booking.direction]}
+                </SheetDescription>
+                <span className="text-sm font-semibold text-foreground tabular-nums">
+                  {formatMoney(booking.totalPrice, booking.currency)}
+                </span>
+              </div>
             </SheetHeader>
+
             <ScrollArea className="min-h-0 flex-1">
-              <div className="flex flex-col gap-6 p-4">
-                <RouteBlock booking={booking} />
-                <TripFacts booking={booking} />
+              <div className="flex flex-col gap-5 p-4 sm:p-5">
+                <div className="flex flex-col gap-3.5 rounded-xl border bg-muted/20 p-3.5">
+                  <RouteBlock booking={booking} />
+                  <Separator />
+                  <TripFacts booking={booking} />
+                </div>
+
+                {/* Primary dispatch actions near top for fast triage */}
+                <DriverAssign booking={booking} onAssigned={handleMutated} />
+                <StatusAdvanceButtons
+                  booking={booking}
+                  onAdvanced={handleMutated}
+                />
+
                 <Separator />
                 <CustomerBlock booking={booking} />
+
                 <Separator />
-                <InternalNotesSection
-                  booking={booking}
-                  onMutated={handleMutated}
-                />
+                <PaymentSection booking={booking} onMutated={handleMutated} />
+
                 <Separator />
                 <DriverCostSection
                   booking={booking}
@@ -154,14 +237,13 @@ export function BookingDetail({
                   booking={booking}
                   onMutated={handleMutated}
                 />
+
                 <Separator />
-                <DriverAssign booking={booking} onAssigned={handleMutated} />
-                <StatusAdvanceButtons
+                <InternalNotesSection
                   booking={booking}
-                  onAdvanced={handleMutated}
+                  onMutated={handleMutated}
                 />
-                <Separator />
-                <PaymentSection booking={booking} onMutated={handleMutated} />
+
                 <Separator />
                 <section className="flex flex-col gap-3">
                   <SectionLabel icon={CalendarClockIcon}>
@@ -171,22 +253,25 @@ export function BookingDetail({
                 </section>
               </div>
             </ScrollArea>
+
             {isAdmin ? (
-              <div className="flex flex-col gap-2 border-t bg-background/95 p-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur sm:p-4">
-                <EditBookingSection
-                  booking={booking}
-                  onMutated={handleMutated}
-                />
-                <CancelSection booking={booking} onMutated={handleMutated} />
-                {canDelete ? (
-                  <DeleteBookingSection
+              <div className="flex shrink-0 flex-col gap-2 border-t bg-background/95 px-4 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <EditBookingSection
                     booking={booking}
-                    onDeleted={() => {
-                      onOpenChange(false)
-                      onMutated()
-                    }}
+                    onMutated={handleMutated}
                   />
-                ) : null}
+                  <CancelSection booking={booking} onMutated={handleMutated} />
+                  {canDelete ? (
+                    <DeleteBookingSection
+                      booking={booking}
+                      onDeleted={() => {
+                        onOpenChange(false)
+                        onMutated()
+                      }}
+                    />
+                  ) : null}
+                </div>
               </div>
             ) : null}
           </>
@@ -214,32 +299,37 @@ function SectionLabel({
 function RouteBlock({ booking }: { booking: Booking }) {
   return (
     <section className="flex flex-col gap-3">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <DirectionIndicator direction={booking.direction} />
-        {booking.flightNumber ? (
-          <span className="font-mono text-xs text-muted-foreground">
-            {booking.flightNumber}
-          </span>
-        ) : null}
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground tabular-nums">
+          <CalendarClockIcon className="size-3.5 text-muted-foreground" aria-hidden />
+          {formatDateTime(booking.pickupDateTime)}
+        </span>
       </div>
-      <ol className="flex flex-col gap-3">
+      <ol className="flex flex-col gap-2.5">
         <li className="flex gap-3">
-          <div className="flex flex-col items-center pt-1">
-            <span className="size-2.5 rounded-full border-2 border-primary" />
+          <div className="flex flex-col items-center pt-1.5">
+            <span className="size-2.5 rounded-full border-2 border-primary bg-background" />
             <span className="my-1 w-0.5 flex-1 bg-border" />
           </div>
-          <div className="flex flex-col">
-            <span className="text-xs text-muted-foreground">Pickup</span>
-            <span className="text-sm font-medium">{booking.pickupAddress}</span>
+          <div className="flex min-w-0 flex-col">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Pickup
+            </span>
+            <span className="text-sm font-medium leading-snug">
+              {booking.pickupAddress}
+            </span>
           </div>
         </li>
         <li className="flex gap-3">
           <div className="flex flex-col items-center pt-1">
-            <MapPinIcon className="size-3 text-success" />
+            <MapPinIcon className="size-3.5 text-success" aria-hidden />
           </div>
-          <div className="flex flex-col">
-            <span className="text-xs text-muted-foreground">Drop-off</span>
-            <span className="text-sm font-medium">
+          <div className="flex min-w-0 flex-col">
+            <span className="text-[11px] font-medium text-muted-foreground">
+              Drop-off
+            </span>
+            <span className="text-sm font-medium leading-snug">
               {booking.dropoffAddress}
             </span>
           </div>
@@ -250,72 +340,45 @@ function RouteBlock({ booking }: { booking: Booking }) {
 }
 
 function TripFacts({ booking }: { booking: Booking }) {
-  const facts = [
-    {
-      icon: CalendarClockIcon,
-      label: "Pickup time",
-      value: formatDateTime(booking.pickupDateTime),
-      fullRow: true,
-    },
-    ...(booking.flightNumber?.trim()
-      ? [
-          {
-            icon: PlaneIcon,
-            label: "Flight",
-            value: booking.flightNumber,
-            fullRow: true,
-          },
-        ]
-      : []),
-    {
-      icon: UsersIcon,
-      label: "Passengers",
-      value: String(booking.passengerCount),
-      fullRow: false,
-    },
-    {
-      icon: LuggageIcon,
-      label: "Luggage",
-      value: String(booking.luggageCount),
-      fullRow: false,
-    },
-  ]
   return (
-    <section className="grid grid-cols-2 gap-3">
-      {facts.map((f) => (
-        <div
-          key={f.label}
-          className={cn(
-            "flex items-center gap-2.5 rounded-lg border bg-muted/30 p-2.5",
-            f.fullRow && "col-span-2",
-          )}
-        >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-background text-muted-foreground">
-            <f.icon className="size-4" />
-          </span>
-          <div className="flex min-w-0 flex-col">
-            <span className="text-xs text-muted-foreground">{f.label}</span>
-            <span className="truncate text-sm font-medium">{f.value}</span>
+    <section className="flex flex-col gap-3">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="flex items-center gap-2 rounded-lg border bg-background px-2.5 py-2">
+          <CarIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <div className="min-w-0">
+            <p className="text-[11px] text-muted-foreground">Vehicle</p>
+            <p className="truncate text-xs font-semibold">
+              {VEHICLE_LABELS[booking.vehicleType]}
+            </p>
           </div>
         </div>
-      ))}
-      <div className="col-span-2 flex items-center gap-2.5 rounded-lg border bg-muted/30 p-2.5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-background text-muted-foreground">
-          <MapPinIcon className="size-4" />
-        </span>
-        <div className="flex min-w-0 flex-col">
-          <span className="text-xs text-muted-foreground">Vehicle</span>
-          <span className="text-sm font-medium">
-            {VEHICLE_LABELS[booking.vehicleType]}
-          </span>
+        <div className="flex items-center gap-2 rounded-lg border bg-background px-2.5 py-2">
+          <UsersIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+          <div className="min-w-0">
+            <p className="text-[11px] text-muted-foreground">Party</p>
+            <p className="truncate text-xs font-semibold tabular-nums">
+              {booking.passengerCount} pax · {booking.luggageCount} bags
+            </p>
+          </div>
         </div>
+        {booking.flightNumber?.trim() ? (
+          <div className="col-span-2 flex items-center gap-2 rounded-lg border bg-background px-2.5 py-2 sm:col-span-1">
+            <PlaneIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+            <div className="min-w-0">
+              <p className="text-[11px] text-muted-foreground">Flight</p>
+              <p className="truncate font-mono text-xs font-semibold">
+                {booking.flightNumber}
+              </p>
+            </div>
+          </div>
+        ) : null}
       </div>
-      {booking.notes && (
+      {booking.notes ? (
         <BookingNotesBlock
           notes={booking.notes}
           paymentStatus={booking.paymentStatus}
         />
-      )}
+      ) : null}
     </section>
   )
 }
@@ -776,6 +839,12 @@ function DriverCostSection({
             step="0.01"
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && canSave && !saving) {
+                e.preventDefault()
+                void save()
+              }
+            }}
             placeholder="0.00"
             className="tabular-nums"
           />
@@ -783,7 +852,7 @@ function DriverCostSection({
         <Button
           type="button"
           size="sm"
-          className="touch-manipulation"
+          className="h-9 touch-manipulation"
           disabled={!canSave || saving}
           onClick={() => void save()}
         >
@@ -798,7 +867,7 @@ function DriverCostSection({
             type="button"
             size="sm"
             variant="outline"
-            className="touch-manipulation text-destructive hover:text-destructive"
+            className="h-9 touch-manipulation text-destructive hover:text-destructive"
             disabled={deleting}
             onClick={() => setConfirmDelete(true)}
           >
@@ -810,12 +879,17 @@ function DriverCostSection({
       {draftInvalid ? (
         <p className="text-xs text-destructive">Enter a valid amount ≥ 0.</p>
       ) : null}
-      {savedNum != null ? (
-        <p className="text-xs text-muted-foreground">
+      {(nextNum ?? savedNum) != null ? (
+        <p className="text-xs text-muted-foreground tabular-nums">
           Client price {formatMoney(booking.totalPrice, booking.currency)}
           {" · "}
           Est. profit{" "}
-          {formatMoney(booking.totalPrice - savedNum, booking.currency)}
+          <span className="font-medium text-foreground">
+            {formatMoney(
+              booking.totalPrice - ((nextNum ?? savedNum) as number),
+              booking.currency,
+            )}
+          </span>
         </p>
       ) : null}
 
@@ -1660,7 +1734,7 @@ function EditBookingSection({
   if (isBookingLockedForEdit(booking.status)) {
     if (booking.status === "pending" || booking.status === "abandoned") {
       return (
-        <p className="rounded-lg border bg-muted/30 px-3 py-2.5 text-center text-xs text-muted-foreground">
+        <p className="w-full rounded-lg border bg-muted/30 px-3 py-2 text-center text-xs text-muted-foreground">
           {booking.status === "abandoned"
             ? "Abandoned checkout — customer must finish payment or start a new booking."
             : "Confirm the booking before editing trip details."}
@@ -1697,7 +1771,12 @@ function EditBookingSection({
 
   return (
     <>
-      <Button variant="outline" className="w-full" onClick={() => setOpen(true)}>
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-9 flex-1 touch-manipulation"
+        onClick={() => setOpen(true)}
+      >
         <PencilIcon data-icon="inline-start" />
         Edit booking
       </Button>
@@ -1787,7 +1866,7 @@ function EditBookingSection({
                 <div className="col-span-2 flex flex-col gap-1.5 sm:col-span-1">
                   <Label className="text-xs text-muted-foreground">Vehicle</Label>
                   <select
-                    className="h-11 rounded-lg border border-input bg-transparent px-2.5 text-base md:h-9 md:text-sm"
+                    className="h-11 rounded-lg border border-input bg-background px-2.5 text-base text-foreground md:h-9 md:text-sm"
                     value={form.vehicleType}
                     onChange={(e) =>
                       setForm((f) => ({
@@ -1898,11 +1977,13 @@ function DeleteBookingSection({
     <AlertDialog open={open} onOpenChange={setOpen}>
       <Button
         variant="outline"
-        className="w-full border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+        size="icon-sm"
+        className="h-9 w-9 shrink-0 touch-manipulation border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
         onClick={() => setOpen(true)}
+        aria-label="Delete booking permanently"
+        title="Delete booking permanently"
       >
-        <Trash2Icon data-icon="inline-start" />
-        Delete booking
+        <Trash2Icon className="size-4" />
       </Button>
       <AlertDialogContent>
         <AlertDialogHeader>
@@ -1964,17 +2045,17 @@ function CancelSection({
 
   if (booking.status === "cancelled") {
     return (
-      <p className="flex items-center justify-center gap-1.5 text-sm text-destructive">
-        <TriangleAlertIcon className="size-4" />
-        This booking has been cancelled.
+      <p className="flex flex-1 items-center justify-center gap-1.5 text-xs font-medium text-destructive">
+        <TriangleAlertIcon className="size-3.5 shrink-0" />
+        Booking cancelled
       </p>
     )
   }
 
   if (terminal) {
     return (
-      <p className="text-center text-sm text-muted-foreground">
-        Cancellation is locked after the driver has arrived.
+      <p className="flex-1 text-center text-xs text-muted-foreground">
+        Cancellation locked after arrival
       </p>
     )
   }
@@ -1983,7 +2064,8 @@ function CancelSection({
     <AlertDialog open={open} onOpenChange={setOpen}>
       <Button
         variant="destructive"
-        className="w-full"
+        size="sm"
+        className="h-9 flex-1 touch-manipulation"
         onClick={() => setOpen(true)}
       >
         Cancel booking

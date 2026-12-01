@@ -47,8 +47,8 @@ export async function GET(request: Request) {
   }
 
   const profitThisMonthWhere: Prisma.BookingWhereInput = {
+    status: "completed",
     pickupDateTime: { gte: monthStart, lt: monthEnd },
-    status: { notIn: ["cancelled", "pending", "abandoned"] },
     driverCost: { not: null },
   }
 

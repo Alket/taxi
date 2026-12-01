@@ -6,6 +6,7 @@ import { MapPinIcon, SearchIcon } from "lucide-react"
 import { useIsMobile } from "@/hooks/use-mobile"
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock"
 import { useIosSheetScroll } from "@/hooks/use-ios-sheet-scroll"
+import { filterPlaceOptions } from "@/lib/fuzzy-place-search"
 import { useT } from "@/lib/i18n/use-locale"
 import { cn } from "@/lib/utils"
 import {
@@ -103,11 +104,15 @@ export function HeroFieldSelect({
     if (!sheetOpen) setInputValue(selected?.label ?? "")
   }, [selected?.label, sheetOpen])
 
-  const filtered = React.useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return options
-    return options.filter((opt) => opt.label.toLowerCase().includes(q))
-  }, [options, query])
+  const filtered = React.useMemo(
+    () => filterPlaceOptions(options, query),
+    [options, query],
+  )
+
+  const desktopFiltered = React.useMemo(
+    () => (sheetOpen ? filterPlaceOptions(options, inputValue) : options),
+    [options, inputValue, sheetOpen],
+  )
 
   React.useEffect(() => {
     if (!sheetOpen) {
@@ -259,7 +264,8 @@ export function HeroFieldSelect({
 
   return (
     <Combobox
-      items={options}
+      items={desktopFiltered}
+      filter={null}
       value={selected}
       inputValue={inputValue}
       onInputValueChange={setInputValue}

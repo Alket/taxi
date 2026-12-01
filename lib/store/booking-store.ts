@@ -1,5 +1,85 @@
 import { create } from "zustand"
-import { createJSONStorage, persist } from "zustand/middleware"
+import {
+  createJSONStorage,
+  persist,
+  type StateStorage,
+} from "zustand/middleware"
+
+/** Expire localStorage drafts after 30 minutes to minimize shared-device PII retention. */
+const DRAFT_STORAGE_KEY = "booking-draft-v1"
+const DRAFT_TTL_MS = 30 * 60 * 1000
+
+/**
+ * Dual-layer same-origin storage (`sessionStorage` + `localStorage` with TTL).
+ * In-app browsers (ChatGPT, Instagram, WhatsApp) often kill the WebView and
+ * wipe `sessionStorage` when the user switches to another app (e.g. airline
+ * app to copy a flight number). Falling back to `localStorage` preserves the
+ * draft across those reloads while still auto-expiring after 2 hours.
+ */
+function readEnvelope(raw: string | null): string | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw) as { savedAt?: number; value?: string }
+    if (
+      typeof parsed?.savedAt === "number" &&
+      typeof parsed?.value === "string"
+    ) {
+      if (Date.now() - parsed.savedAt > DRAFT_TTL_MS) return null
+      return parsed.value
+    }
+  } catch {
+    // Legacy plain Zustand string — return as-is so existing sessions upgrade smoothly.
+  }
+  return raw
+}
+
+const bookingDraftStorage: StateStorage = {
+  getItem(name) {
+    if (typeof window === "undefined") return null
+    try {
+      const fromSession = readEnvelope(window.sessionStorage.getItem(name))
+      if (fromSession) return fromSession
+    } catch {
+      // sessionStorage blocked or unavailable
+    }
+    try {
+      const rawLocal = window.localStorage.getItem(name)
+      const fromLocal = readEnvelope(rawLocal)
+      if (fromLocal) return fromLocal
+      if (rawLocal) window.localStorage.removeItem(name)
+    } catch {
+      // localStorage blocked or unavailable
+    }
+    return null
+  },
+  setItem(name, value) {
+    if (typeof window === "undefined") return
+    const wrapped = JSON.stringify({ savedAt: Date.now(), value })
+    try {
+      window.sessionStorage.setItem(name, wrapped)
+    } catch {
+      // ignore quota/private-mode errors
+    }
+    try {
+      window.localStorage.setItem(name, wrapped)
+    } catch {
+      // ignore quota/private-mode errors
+    }
+  },
+  removeItem(name) {
+    if (typeof window === "undefined") return
+    try {
+      window.sessionStorage.removeItem(name)
+    } catch {
+      // ignore
+    }
+    try {
+      window.localStorage.removeItem(name)
+    } catch {
+      // ignore
+    }
+  },
+}
 
 import { isPickupTooSoon } from "@/lib/pickup-lead-time"
 import {
@@ -321,6 +401,7 @@ export const useBookingStore = create<BookingStore>()(
       },
 
       resetBooking() {
+        bookingDraftStorage.removeItem(DRAFT_STORAGE_KEY)
         set({
           ...initialBookingState,
           customer: initialCustomer(),
@@ -335,8 +416,8 @@ export const useBookingStore = create<BookingStore>()(
       },
     }),
     {
-      name: "booking-draft-v1",
-      storage: createJSONStorage(() => sessionStorage),
+      name: DRAFT_STORAGE_KEY,
+      storage: createJSONStorage(() => bookingDraftStorage),
       skipHydration: true,
       version: 2,
       migrate: (persisted) => {
@@ -374,12 +455,19 @@ export const useBookingStore = create<BookingStore>()(
         quoteStatus: state.quoteStatus,
         quoteError: state.quoteError,
         customer: state.customer,
+        bookedForOther: state.bookedForOther,
+        passengerName: state.passengerName,
+        passengerEmail: state.passengerEmail,
+        passengerPhone: state.passengerPhone,
+        passengerNoEmail: state.passengerNoEmail,
+        bookerRelation: state.bookerRelation,
         currentStep: state.currentStep,
         startedFromHero: state.startedFromHero,
         createdBookingId: state.createdBookingId,
         createdReferenceCode: state.createdReferenceCode,
         createdDepositAmount: state.createdDepositAmount,
         createdCurrency: state.createdCurrency,
+        checkoutMethod: state.checkoutMethod,
       }),
     },
   ),

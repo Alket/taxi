@@ -237,7 +237,7 @@ export function DashboardView() {
                 icon={TrendingUp}
                 tone="success"
                 href={`/admin/analytics?dateFrom=${monthFrom}&dateTo=${monthTo}`}
-                hint={`${data.profitThisMonthTripCount} trip${data.profitThisMonthTripCount === 1 ? "" : "s"} with driver cost`}
+                hint={`${data.profitThisMonthTripCount} completed trip${data.profitThisMonthTripCount === 1 ? "" : "s"} with driver cost`}
               />
             </>
           ) : null}

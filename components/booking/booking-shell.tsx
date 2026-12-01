@@ -161,6 +161,26 @@ export function BookingShell({
     })
   }, [])
 
+  // Flush the latest draft to storage right before iOS/Android in-app browsers
+  // suspend or discard the WebView when the user switches to another app.
+  React.useEffect(() => {
+    if (!hydrated || isHero) return
+    const flushDraft = () => {
+      const state = useBookingStore.getState()
+      if (!state.startedFromHero) return
+      useBookingStore.setState({ currentStep: state.currentStep })
+    }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") flushDraft()
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange)
+    window.addEventListener("pagehide", flushDraft)
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange)
+      window.removeEventListener("pagehide", flushDraft)
+    }
+  }, [hydrated, isHero])
+
   // /book is only for customers who continued from the homepage form.
   // Skip when checkout just succeeded — resetBooking() clears startedFromHero
   // and would otherwise race navigateToBookingConfirmation() back to /#book.

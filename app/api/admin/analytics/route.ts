@@ -87,9 +87,11 @@ export async function GET(request: Request) {
     }),
     prisma.booking.findMany({
       where: {
+        pickupDateTime: { gte: range.start, lte: range.end },
         // Pending / abandoned = unfinished checkout, not real cash-due trips.
         status: { notIn: ["cancelled", "pending", "abandoned"] },
         paymentStatus: { in: ["unpaid", "deposit_paid", "failed"] },
+        ...(bookingDriverFilter ?? {}),
       },
       select: {
         totalPrice: true,
