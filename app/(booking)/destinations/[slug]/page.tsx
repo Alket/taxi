@@ -213,22 +213,20 @@ export default async function DestinationPage({ params }: PageProps) {
     "/marketing/logo.svg"
   const imageAlt = hero?.alt || name
   const priceFrom = meta.priceFrom || destination.priceFrom
-  // H1 matches the search title unless a custom Hero Heading is set in CMS for this locale.
+  // Prefer the CMS Hero Heading for <h1>; only fall back to the SEO template
+  // when the destination hasn't been customized in CMS or has no hero heading.
+  const heroHeading = hero?.heading?.trim() || ""
+  const isDefaultSeedHeading =
+    !resolved.page.fromDatabase && heroHeading === destination.name
   const seoHeading = destinationSearchCopy(
     destination.id,
     locale,
     name,
   )?.heading
-  const customHeroHeading =
-    resolved.page.hasLocaleRow &&
-    hero?.heading?.trim() &&
-    hero.heading.trim() !== destination.name
-      ? hero.heading.trim()
-      : null
   const pageHeading =
-    customHeroHeading ||
+    (heroHeading && !isDefaultSeedHeading ? heroHeading : null) ||
     seoHeading ||
-    hero?.heading?.trim() ||
+    heroHeading ||
     t(locale, "destinations.airportTransfer", { name })
   const moreHeading =
     more?.heading || t(locale, "destinations.moreHeading")
