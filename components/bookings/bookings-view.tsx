@@ -437,7 +437,7 @@ export function BookingsView() {
         title="Bookings"
         description="Manage upcoming pickups, driver assignments, and fare settlements."
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center justify-end gap-2">
             <Button
               type="button"
               variant="outline"
@@ -446,7 +446,7 @@ export function BookingsView() {
               disabled={isValidating}
               aria-label="Refresh bookings"
               title="Refresh bookings"
-              className="h-9 w-9 shrink-0"
+              className="h-10 w-10 shrink-0 sm:h-8 sm:w-8"
             >
               <RefreshCwIcon
                 className={cn("size-4", isValidating && "animate-spin")}
@@ -496,7 +496,7 @@ export function BookingsView() {
           </div>
 
           {/* Search + Filters toggle + Sort */}
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
             <div className="relative flex-1">
               <SearchIcon
                 aria-hidden
@@ -506,7 +506,7 @@ export function BookingsView() {
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search reference, customer, phone, or email…"
-                className="h-10 pl-9 pr-9 text-base md:h-9 md:text-sm"
+                className="h-11 pl-9 pr-9 text-base md:h-10 md:text-sm"
                 aria-label="Search bookings"
               />
               {searchInput ? (
@@ -521,11 +521,11 @@ export function BookingsView() {
               ) : null}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-end gap-2">
               <Button
                 type="button"
                 variant="outline"
-                className="h-10 flex-1 touch-manipulation justify-between sm:h-9 sm:flex-none"
+                className="h-11 flex-1 touch-manipulation justify-between md:h-10 sm:flex-none"
                 onClick={() => setFiltersOpen((open) => !open)}
                 aria-expanded={filtersOpen}
               >

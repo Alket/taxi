@@ -45,8 +45,8 @@ export function PageHeader({
         ) : null}
       </div>
       {actions ? (
-        <div className="flex items-center gap-2 border-t border-border/60 px-3 py-2 sm:hidden">
-          <div className="flex w-full min-w-0 items-center gap-2 [&_button]:h-10 [&_button]:flex-1 [&_a]:h-10">
+        <div className="flex items-center justify-end gap-2 border-t border-border/60 px-3 py-2 sm:hidden">
+          <div className="flex w-full min-w-0 flex-wrap items-center justify-end gap-2 [&_button]:h-10 [&_a]:h-10">
             {actions}
           </div>
         </div>

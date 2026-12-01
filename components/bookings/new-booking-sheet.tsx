@@ -418,7 +418,7 @@ export function NewBookingSheet({
     <>
       <Button
         size="sm"
-        className="h-10 w-full touch-manipulation sm:h-8 sm:w-auto"
+        className="h-10 w-auto shrink-0 touch-manipulation sm:h-8"
         onClick={() => setOpen(true)}
       >
         <PlusIcon data-icon="inline-start" />
