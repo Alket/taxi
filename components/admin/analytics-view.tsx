@@ -447,7 +447,7 @@ export function AnalyticsView() {
               <SummaryCard
                 label="Profit"
                 value={data.summary.profitLabel}
-                hint={`${data.summary.profitTripCount} trip${data.summary.profitTripCount === 1 ? "" : "s"} with driver cost`}
+                hint={`${data.summary.profitTripCount} completed trip${data.summary.profitTripCount === 1 ? "" : "s"} with driver cost`}
                 icon={TrendingUpIcon}
                 tone="emerald"
               />

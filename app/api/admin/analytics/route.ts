@@ -103,7 +103,7 @@ export async function GET(request: Request) {
     prisma.booking.findMany({
       where: {
         pickupDateTime: { gte: range.start, lte: range.end },
-        status: { notIn: ["cancelled", "pending", "abandoned"] },
+        status: "completed",
         driverCost: { not: null },
         ...(bookingDriverFilter ?? {}),
       },
