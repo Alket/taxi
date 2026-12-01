@@ -6,8 +6,13 @@ import { requireAdmin } from "@/lib/auth"
 import { revalidateAllLocales } from "@/lib/revalidate-locales"
 import {
   createTransferSeed,
+  createTransferSeedFromJson,
   listAdminTransfers,
 } from "@/lib/transfers/cms"
+import {
+  parseTransferSeedJson,
+  parseTransferSeedJsonText,
+} from "@/lib/transfers/transfer-seed-schema"
 
 const createSchema = z.object({
   destinationName: z.string().trim().min(1).max(120),
@@ -38,6 +43,36 @@ export async function POST(request: Request) {
   if (denied) return denied
 
   const body = await request.json().catch(() => ({}))
+
+  if (
+    body &&
+    typeof body === "object" &&
+    !Array.isArray(body) &&
+    (body as { type?: string }).type === "transfer_json"
+  ) {
+    const rawJson = (body as { json?: unknown }).json
+    const overrideSlug =
+      typeof (body as { slug?: unknown }).slug === "string"
+        ? (body as { slug: string }).slug.trim()
+        : undefined
+    try {
+      const parsedSeed =
+        typeof rawJson === "string"
+          ? parseTransferSeedJsonText(rawJson)
+          : parseTransferSeedJson(rawJson)
+      const seed = await createTransferSeedFromJson(parsedSeed, overrideSlug)
+      revalidateTransferPaths(seed.slug)
+      return NextResponse.json({ seed }, { status: 201 })
+    } catch (error) {
+      return NextResponse.json(
+        {
+          error: (error as Error).message || "Invalid transfer JSON document.",
+        },
+        { status: 400 },
+      )
+    }
+  }
+
   const parsed = createSchema.safeParse(body)
   if (!parsed.success) {
     return NextResponse.json(

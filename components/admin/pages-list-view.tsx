@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation"
 import useSWR from "swr"
 import { toast } from "sonner"
 import {
+  Braces,
   Download,
   ExternalLink,
   FileText,
@@ -41,6 +42,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { apiDelete, apiPatch, apiPost, fetcher } from "@/lib/api"
+import { parseDestinationDocumentJsonText } from "@/lib/destination-json-schema"
 import { slugifyDestinationId } from "@/lib/destinations"
 import { slugifyBlogId } from "@/lib/blog/cms"
 import { PageHeader } from "@/components/admin/page-header"
@@ -200,6 +202,11 @@ export function PagesListView() {
   const blogPages = pages.filter((p) => p.isBlog)
 
   const [createOpen, setCreateOpen] = React.useState(false)
+  const [createMode, setCreateMode] = React.useState<"form" | "json">("form")
+  const [jsonDraft, setJsonDraft] = React.useState("")
+  const [jsonSlugOverride, setJsonSlugOverride] = React.useState("")
+  const [jsonSlugTouched, setJsonSlugTouched] = React.useState(false)
+  const jsonFileInputRef = React.useRef<HTMLInputElement>(null)
   const [blogCreateOpen, setBlogCreateOpen] = React.useState(false)
   const [creating, setCreating] = React.useState(false)
   const [creatingBlog, setCreatingBlog] = React.useState(false)
@@ -229,6 +236,7 @@ export function PagesListView() {
   const { catalog, setCatalog } = useBlogCatalog()
 
   function resetCreateForm() {
+    setCreateMode("form")
     setName("")
     setId("")
     setIdTouched(false)
@@ -238,6 +246,51 @@ export function PagesListView() {
     setPriceFrom("€—")
     setTravelTime("")
     setPrimaryKeyword("")
+    setJsonDraft("")
+    setJsonSlugOverride("")
+    setJsonSlugTouched(false)
+    if (jsonFileInputRef.current) jsonFileInputRef.current.value = ""
+  }
+
+  const parsedJsonPreview = React.useMemo(() => {
+    const text = jsonDraft.trim()
+    if (!text) return null
+    try {
+      const doc = parseDestinationDocumentJsonText(text)
+      return { ok: true as const, doc }
+    } catch (err) {
+      return {
+        ok: false as const,
+        error: err instanceof Error ? err.message : "Invalid destination JSON",
+      }
+    }
+  }, [jsonDraft])
+
+  React.useEffect(() => {
+    if (parsedJsonPreview?.ok && !jsonSlugTouched) {
+      const nextSlug = slugifyDestinationId(
+        parsedJsonPreview.doc.meta.slug || parsedJsonPreview.doc.meta.title,
+      )
+      setJsonSlugOverride(nextSlug)
+    }
+  }, [parsedJsonPreview, jsonSlugTouched])
+
+  async function onDestinationJsonFile(file: File | null) {
+    if (!file) return
+    if (file.size > 500_000) {
+      toast.error("JSON file is too large (max 500 KB).")
+      if (jsonFileInputRef.current) jsonFileInputRef.current.value = ""
+      return
+    }
+    try {
+      const text = await file.text()
+      setJsonDraft(text)
+      setJsonSlugTouched(false)
+    } catch {
+      toast.error("Could not read JSON file.")
+    } finally {
+      if (jsonFileInputRef.current) jsonFileInputRef.current.value = ""
+    }
   }
 
   function resetBlogCreateForm() {
@@ -335,17 +388,28 @@ export function PagesListView() {
   async function createDestination() {
     setCreating(true)
     try {
-      const res = await apiPost<{ page: { slug: string } }>("/api/admin/pages", {
-        name,
-        id: id.trim() || undefined,
-        region: region.trim() || undefined,
-        description: description.trim() || undefined,
-        badge: badge.trim() || undefined,
-        priceFrom: priceFrom.trim() || undefined,
-        travelTime: travelTime.trim() || undefined,
-        primaryKeyword: primaryKeyword.trim() || undefined,
-      })
-      toast.success("Destination page created.")
+      const res =
+        createMode === "json"
+          ? await apiPost<{ page: { slug: string } }>("/api/admin/pages", {
+              type: "destination_json",
+              json: jsonDraft,
+              id: jsonSlugOverride.trim() || undefined,
+            })
+          : await apiPost<{ page: { slug: string } }>("/api/admin/pages", {
+              name,
+              id: id.trim() || undefined,
+              region: region.trim() || undefined,
+              description: description.trim() || undefined,
+              badge: badge.trim() || undefined,
+              priceFrom: priceFrom.trim() || undefined,
+              travelTime: travelTime.trim() || undefined,
+              primaryKeyword: primaryKeyword.trim() || undefined,
+            })
+      toast.success(
+        createMode === "json"
+          ? "Destination created from JSON."
+          : "Destination page created.",
+      )
       setCreateOpen(false)
       resetCreateForm()
       await mutate()
@@ -663,7 +727,13 @@ export function PagesListView() {
           if (!open) resetCreateForm()
         }}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent
+          className={
+            createMode === "json"
+              ? "flex max-h-[90vh] flex-col overflow-hidden sm:max-w-2xl"
+              : "sm:max-w-md"
+          }
+        >
           <DialogHeader>
             <DialogTitle>Add destination</DialogTitle>
             <DialogDescription>
@@ -672,105 +742,224 @@ export function PagesListView() {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="dest-name">Name</Label>
-              <Input
-                id="dest-name"
-                value={name}
-                placeholder="Gjirokastër Old Town"
-                onChange={(e) => {
-                  const next = e.target.value
-                  setName(next)
-                  if (!idTouched) setId(slugifyDestinationId(next))
-                }}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="dest-id">URL slug</Label>
-              <Input
-                id="dest-id"
-                value={id}
-                placeholder="gjirokaster"
-                className="font-mono text-sm"
-                onChange={(e) => {
-                  setIdTouched(true)
-                  setId(slugifyDestinationId(e.target.value))
-                }}
-              />
-              <p className="text-[11px] text-muted-foreground">
-                Public URL: /destinations/{id || "…"}
-              </p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="dest-region">Region</Label>
-                <Input
-                  id="dest-region"
-                  value={region}
-                  placeholder="Southern Albania"
-                  onChange={(e) => setRegion(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="dest-badge">Badge</Label>
-                <Input
-                  id="dest-badge"
-                  value={badge}
-                  onChange={(e) => setBadge(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="dest-price">Price from</Label>
-                <Input
-                  id="dest-price"
-                  value={priceFrom}
-                  placeholder="€40"
-                  onChange={(e) => setPriceFrom(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="dest-travel">Travel time</Label>
-                <Input
-                  id="dest-travel"
-                  value={travelTime}
-                  placeholder="20–25 min"
-                  onChange={(e) => setTravelTime(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="dest-keyword">Primary keyword</Label>
-              <Input
-                id="dest-keyword"
-                value={primaryKeyword}
-                placeholder="Tirana Airport Transfer"
-                onChange={(e) => setPrimaryKeyword(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="dest-desc">Short description</Label>
-              <Textarea
-                id="dest-desc"
-                rows={3}
-                value={description}
-                placeholder="Optional intro for the card and page."
-                onChange={(e) => setDescription(e.target.value)}
-              />
-            </div>
+          <div className="inline-flex w-full rounded-lg border bg-muted/40 p-1">
+            <button
+              type="button"
+              onClick={() => setCreateMode("form")}
+              className={
+                createMode === "form"
+                  ? "flex-1 rounded-md bg-background px-3 py-1.5 text-xs font-medium text-foreground shadow-xs"
+                  : "flex-1 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              }
+            >
+              Form
+            </button>
+            <button
+              type="button"
+              onClick={() => setCreateMode("json")}
+              className={
+                createMode === "json"
+                  ? "inline-flex flex-1 items-center justify-center gap-1.5 rounded-md bg-background px-3 py-1.5 text-xs font-medium text-foreground shadow-xs"
+                  : "inline-flex flex-1 items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+              }
+            >
+              <Braces className="size-3.5" />
+              Import JSON
+            </button>
           </div>
+
+          {createMode === "json" ? (
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto py-1">
+              <input
+                ref={jsonFileInputRef}
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={(e) =>
+                  void onDestinationJsonFile(e.target.files?.[0] ?? null)
+                }
+              />
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="dest-json-input">
+                    Destination JSON (destination_v2)
+                  </Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1.5 text-xs"
+                    onClick={() => jsonFileInputRef.current?.click()}
+                  >
+                    <Upload className="size-3" />
+                    Load .json file
+                  </Button>
+                </div>
+                <Textarea
+                  id="dest-json-input"
+                  value={jsonDraft}
+                  onChange={(e) => setJsonDraft(e.target.value)}
+                  spellCheck={false}
+                  rows={12}
+                  className="min-h-[15rem] resize-y font-mono text-xs leading-relaxed"
+                  placeholder='{ "format": "destination_v2", "meta": { "title": "...", "slug": "himare", ... }, "sections": [ ... ] }'
+                />
+              </div>
+
+              {parsedJsonPreview?.ok ? (
+                <div className="flex flex-col gap-2 rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-foreground">
+                      {parsedJsonPreview.doc.meta.title}
+                    </span>
+                    <span className="text-emerald-700 dark:text-emerald-400">
+                      Valid JSON · {parsedJsonPreview.doc.sections.length}{" "}
+                      sections
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Label
+                      htmlFor="dest-json-slug"
+                      className="text-[11px] text-muted-foreground"
+                    >
+                      URL slug (editable if reusing a template)
+                    </Label>
+                    <Input
+                      id="dest-json-slug"
+                      value={jsonSlugOverride}
+                      placeholder="himare"
+                      className="h-8 bg-background font-mono text-xs"
+                      onChange={(e) => {
+                        setJsonSlugTouched(true)
+                        setJsonSlugOverride(
+                          slugifyDestinationId(e.target.value),
+                        )
+                      }}
+                    />
+                    <p className="text-[11px] text-muted-foreground">
+                      Public URL: /destinations/{jsonSlugOverride || "…"}
+                    </p>
+                  </div>
+                </div>
+              ) : parsedJsonPreview && !parsedJsonPreview.ok ? (
+                <p
+                  role="alert"
+                  className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs text-destructive"
+                >
+                  {parsedJsonPreview.error}
+                </p>
+              ) : null}
+            </div>
+          ) : (
+            <div className="grid gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="dest-name">Name</Label>
+                <Input
+                  id="dest-name"
+                  value={name}
+                  placeholder="Gjirokastër Old Town"
+                  onChange={(e) => {
+                    const next = e.target.value
+                    setName(next)
+                    if (!idTouched) setId(slugifyDestinationId(next))
+                  }}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="dest-id">URL slug</Label>
+                <Input
+                  id="dest-id"
+                  value={id}
+                  placeholder="gjirokaster"
+                  className="font-mono text-sm"
+                  onChange={(e) => {
+                    setIdTouched(true)
+                    setId(slugifyDestinationId(e.target.value))
+                  }}
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  Public URL: /destinations/{id || "…"}
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="dest-region">Region</Label>
+                  <Input
+                    id="dest-region"
+                    value={region}
+                    placeholder="Southern Albania"
+                    onChange={(e) => setRegion(e.target.value)}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="dest-badge">Badge</Label>
+                  <Input
+                    id="dest-badge"
+                    value={badge}
+                    onChange={(e) => setBadge(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="dest-price">Price from</Label>
+                  <Input
+                    id="dest-price"
+                    value={priceFrom}
+                    placeholder="€40"
+                    onChange={(e) => setPriceFrom(e.target.value)}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="dest-travel">Travel time</Label>
+                  <Input
+                    id="dest-travel"
+                    value={travelTime}
+                    placeholder="20–25 min"
+                    onChange={(e) => setTravelTime(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="dest-keyword">Primary keyword</Label>
+                <Input
+                  id="dest-keyword"
+                  value={primaryKeyword}
+                  placeholder="Tirana Airport Transfer"
+                  onChange={(e) => setPrimaryKeyword(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="dest-desc">Short description</Label>
+                <Textarea
+                  id="dest-desc"
+                  rows={3}
+                  value={description}
+                  placeholder="Optional intro for the card and page."
+                  onChange={(e) => setDescription(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
 
           <DialogFooter>
             <Button variant="outline" onClick={() => setCreateOpen(false)}>
               Cancel
             </Button>
             <Button
-              disabled={creating || !name.trim()}
+              disabled={
+                creating ||
+                (createMode === "json"
+                  ? !parsedJsonPreview?.ok || !jsonSlugOverride.trim()
+                  : !name.trim())
+              }
               onClick={() => void createDestination()}
             >
-              {creating ? "Creating…" : "Create destination"}
+              {creating
+                ? "Creating…"
+                : createMode === "json"
+                  ? "Create from JSON"
+                  : "Create destination"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -4,8 +4,13 @@ import { z } from "zod"
 
 import { requireAdmin } from "@/lib/auth"
 import {
+  parseDestinationDocumentJson,
+  parseDestinationDocumentJsonText,
+} from "@/lib/destination-json-schema"
+import {
   createBlogPage,
   createDestinationPage,
+  createDestinationPageFromJson,
   listAdminPages,
 } from "@/lib/page-content"
 import { revalidateAllLocales } from "@/lib/revalidate-locales"
@@ -66,6 +71,39 @@ export async function POST(request: Request) {
     } catch (error) {
       return NextResponse.json(
         { error: (error as Error).message || "Could not create blog post." },
+        { status: 400 },
+      )
+    }
+  }
+
+  if (
+    body &&
+    typeof body === "object" &&
+    !Array.isArray(body) &&
+    (body as { type?: string }).type === "destination_json"
+  ) {
+    const rawJson = (body as { json?: unknown }).json
+    const overrideId =
+      typeof (body as { id?: unknown }).id === "string"
+        ? (body as { id: string }).id.trim()
+        : undefined
+    try {
+      const doc =
+        typeof rawJson === "string"
+          ? parseDestinationDocumentJsonText(rawJson)
+          : parseDestinationDocumentJson(rawJson)
+      const page = await createDestinationPageFromJson(doc, overrideId)
+      revalidateAllLocales("/")
+      revalidateAllLocales("/destinations")
+      revalidatePath("/destinations/[slug]", "page")
+      revalidatePath("/admin/pages")
+      return NextResponse.json({ page }, { status: 201 })
+    } catch (error) {
+      return NextResponse.json(
+        {
+          error:
+            (error as Error).message || "Invalid destination JSON document.",
+        },
         { status: 400 },
       )
     }

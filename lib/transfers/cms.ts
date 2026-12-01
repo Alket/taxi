@@ -545,6 +545,63 @@ export async function createTransferSeed(input: {
   return saveTransferSeed(seed)
 }
 
+function isSafeTransferImageUrl(raw: string): boolean {
+  const trimmed = raw.trim()
+  if (!trimmed) return true
+  if (trimmed.includes("\\") || /[\u0000-\u001f\u007f]/.test(trimmed)) {
+    return false
+  }
+  if (/^https?:\/\//i.test(trimmed)) return true
+  if (!trimmed.startsWith("/")) return false
+
+  // Decode iteratively to reject percent-encoded protocol-relative paths like /%2Fevil.com
+  let decoded = trimmed
+  for (let i = 0; i < 6; i += 1) {
+    if (decoded.startsWith("//") || decoded.includes("\\")) return false
+    try {
+      const next = decodeURIComponent(decoded)
+      if (next === decoded) break
+      decoded = next
+    } catch {
+      return false
+    }
+  }
+  return !decoded.startsWith("//") && !decoded.includes("\\")
+}
+
+/**
+ * Create a brand-new transfer route directly from a validated TransferRouteSeed
+ * JSON document (comparison table, FAQs, insights, pricing, SEO copy).
+ */
+export async function createTransferSeedFromJson(
+  seedInput: TransferRouteSeed,
+  overrideSlug?: string,
+): Promise<TransferRouteSeed> {
+  const slug = (overrideSlug?.trim() || seedInput.slug?.trim() || "").slice(
+    0,
+    80,
+  )
+  if (!slug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+    throw new Error("Slug must be lowercase letters, numbers, and hyphens.")
+  }
+
+  const existing = await resolveTransferSeed(slug)
+  if (existing) {
+    throw new Error(`Transfer route "${slug}" already exists.`)
+  }
+
+  const hero = seedInput.heroImageUrl?.trim() || ""
+  if (!isSafeTransferImageUrl(hero)) {
+    throw new Error("heroImageUrl must be https/http or a site-relative / path.")
+  }
+
+  return saveTransferSeed({
+    ...seedInput,
+    slug,
+    heroImageUrl: hero,
+  })
+}
+
 /** Reset built-in to code defaults (delete CMS row) or hard-delete custom. */
 export async function deleteOrResetTransfer(
   routeSlug: string,

@@ -54,6 +54,7 @@ import {
   withDestinationFeatured,
   withDestinationHidden,
 } from "@/lib/destination-document"
+import { isSafeDestinationCanonicalUrl } from "@/lib/destination-json-schema"
 
 export {
   PAGE_SECTION_TYPES,
@@ -1880,6 +1881,86 @@ export async function createDestinationPage(input: {
     ogImage: def.defaults.ogImage,
     sections: document,
   }
+  const row = existingHidden
+    ? await prisma.pageContent.update({
+        where: { slug_locale: { slug, locale: DEFAULT_LOCALE } },
+        data,
+      })
+    : await prisma.pageContent.create({
+        data: {
+          slug,
+          locale: DEFAULT_LOCALE,
+          ...data,
+        },
+      })
+
+  return serializePageContent(row)
+}
+
+/**
+ * Create a brand-new destination page directly from a validated
+ * `destination_v2` JSON document (sections, FAQs, attractions, SEO meta, flags).
+ */
+export async function createDestinationPageFromJson(
+  doc: DestinationDocument,
+  overrideId?: string,
+) {
+  const id = slugifyDestinationId(
+    overrideId?.trim() || doc.meta.slug?.trim() || doc.meta.title?.trim() || "",
+  )
+  if (!id) {
+    throw new Error(
+      "Destination JSON must include a valid meta.slug or meta.title.",
+    )
+  }
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(id)) {
+    throw new Error("Slug must be lowercase letters, numbers, and hyphens.")
+  }
+
+  const slug = `destinations/${id}`
+  const existing = await prisma.pageContent.findUnique({
+    where: { slug_locale: { slug, locale: DEFAULT_LOCALE } },
+  })
+  const existingHidden =
+    existing != null && isDestinationHidden(existing.sections)
+
+  if (isBuiltInDestinationId(id) && !existingHidden) {
+    throw new Error(`Destination "${id}" already exists.`)
+  }
+  if (existing && !existingHidden) {
+    throw new Error(`Destination "${id}" already exists.`)
+  }
+
+  const locked: DestinationDocument = {
+    ...doc,
+    meta: {
+      ...doc.meta,
+      slug: id,
+      canonicalUrl: isSafeDestinationCanonicalUrl(doc.meta.canonicalUrl)
+        ? doc.meta.canonicalUrl.trim()
+        : `/destinations/${id}`,
+    },
+    flags: {
+      featured: Boolean(doc.flags?.featured),
+      hidden: false,
+    },
+  }
+
+  const title = locked.meta.title.trim().slice(0, 200) || id
+  const description = locked.meta.description.trim().slice(0, 2000)
+  const ogImage =
+    destinationHeroImage(locked) ||
+    "https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&q=80&w=800"
+  const serialized = serializeDestinationDocument(locked)
+
+  const data = {
+    label: `Destination · ${title}`,
+    title,
+    description,
+    ogImage,
+    sections: serialized,
+  }
+
   const row = existingHidden
     ? await prisma.pageContent.update({
         where: { slug_locale: { slug, locale: DEFAULT_LOCALE } },
