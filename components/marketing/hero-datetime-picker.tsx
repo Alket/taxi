@@ -394,6 +394,7 @@ export function HeroDateTimePicker({
   inDialog = false,
   variant = "hero",
 }: HeroDateTimePickerProps) {
+  const tr = useT()
   const isMobile = useIsMobile()
   useBodyScrollLock(isMobile && open && !inDialog)
 
@@ -442,7 +443,7 @@ export function HeroDateTimePicker({
           >
             <SheetHeader className="shrink-0 border-b border-border px-4 py-3 pr-14">
               <SheetTitle className="text-base font-bold text-brand">
-                Pickup date & time
+                {tr("myBooking.pickupDateTime")}
               </SheetTitle>
             </SheetHeader>
             <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">

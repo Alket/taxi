@@ -191,7 +191,7 @@ export function TripOptions() {
             className="flex flex-col gap-1.5 border-t pt-3"
           >
             <Label htmlFor="returnDateTime" className="text-sm font-bold text-brand">
-              Return date & time
+              {tr("book.returnDateTime")}
             </Label>
             <div className="relative">
               <HeroDateTimePicker

@@ -557,7 +557,7 @@ export function DetailsStep() {
                         className="min-w-0 flex-1 cursor-pointer text-left text-sm font-semibold text-brand"
                         onSelect={() => field.onChange(value)}
                       >
-                        {BOOKER_RELATION_LABELS[value]}
+                        {tr(`book.relation.${value}` as const)}
                       </RadioText>
                     </div>
                   ))}

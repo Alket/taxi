@@ -5,6 +5,7 @@ import { CheckIcon, CopyIcon } from "lucide-react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { useT } from "@/lib/i18n/use-locale"
 import { cn } from "@/lib/utils"
 
 function CopyableValue({
@@ -13,12 +14,16 @@ function CopyableValue({
   successMessage,
   errorMessage,
   emphasize,
+  copyLabel,
+  copiedLabel,
 }: {
   label: string
   value: string
   successMessage: string
   errorMessage: string
   emphasize?: boolean
+  copyLabel: string
+  copiedLabel: string
 }) {
   const [copied, setCopied] = React.useState(false)
 
@@ -56,12 +61,12 @@ function CopyableValue({
         {copied ? (
           <>
             <CheckIcon data-icon="inline-start" className="size-3.5 text-brand-accent" />
-            <span>Copied</span>
+            <span>{copiedLabel}</span>
           </>
         ) : (
           <>
             <CopyIcon data-icon="inline-start" className="size-3.5" />
-            <span>Copy</span>
+            <span>{copyLabel}</span>
           </>
         )}
       </Button>
@@ -78,6 +83,10 @@ export function CopyableReference({
   pickupPin?: string
   className?: string
 }) {
+  const tr = useT()
+  const copyLabel = tr("confirm.copy")
+  const copiedLabel = tr("confirm.copied")
+
   return (
     <div
       className={cn(
@@ -88,26 +97,32 @@ export function CopyableReference({
       {pickupPin ? (
         <>
           <CopyableValue
-            label="Your pickup PIN"
+            label={tr("confirm.yourPickupPin")}
             value={pickupPin}
-            successMessage="Pickup PIN copied."
-            errorMessage="Could not copy pickup PIN."
+            successMessage={tr("confirm.pinCopied")}
+            errorMessage={tr("confirm.pinCopyError")}
+            copyLabel={copyLabel}
+            copiedLabel={copiedLabel}
             emphasize
           />
           <div className="h-px w-full bg-border" />
           <CopyableValue
-            label="Booking reference"
+            label={tr("confirm.bookingReference")}
             value={referenceCode}
-            successMessage="Reference code copied."
-            errorMessage="Could not copy reference code."
+            successMessage={tr("confirm.refCopied")}
+            errorMessage={tr("confirm.refCopyError")}
+            copyLabel={copyLabel}
+            copiedLabel={copiedLabel}
           />
         </>
       ) : (
         <CopyableValue
-          label="Booking reference"
+          label={tr("confirm.bookingReference")}
           value={referenceCode}
-          successMessage="Reference code copied."
-          errorMessage="Could not copy reference code."
+          successMessage={tr("confirm.refCopied")}
+          errorMessage={tr("confirm.refCopyError")}
+          copyLabel={copyLabel}
+          copiedLabel={copiedLabel}
           emphasize
         />
       )}

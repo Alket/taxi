@@ -538,7 +538,7 @@ function SummaryEditDialog({
           <EditSection icon={MapPinIcon} title={tr("book.route")}>
             <div className="flex flex-col gap-1.5">
               <Label className="text-xs font-bold text-muted-foreground">
-                From
+                {tr("book.fromLabel")}
               </Label>
               <div
                 ref={fromRowRef}
@@ -548,7 +548,7 @@ function SummaryEditDialog({
                 <div className="min-w-0 flex-1">
                   <HeroFieldSelect
                     value={draftFromKey}
-                    placeholder="Select pickup"
+                    placeholder={tr("book.selectPickup")}
                     options={fromOptions.map((p) => ({
                       value: p.key,
                       label: p.label,
@@ -556,7 +556,7 @@ function SummaryEditDialog({
                     onChange={onFromChange}
                     anchor={fromRowRef}
                     mobileSheet
-                    sheetTitle="From"
+                    sheetTitle={tr("book.fromLabel")}
                   />
                 </div>
               </div>
@@ -564,7 +564,7 @@ function SummaryEditDialog({
 
             <div className="flex flex-col gap-1.5">
               <Label className="text-xs font-bold text-muted-foreground">
-                To
+                {tr("book.toLabel")}
               </Label>
               <div
                 ref={toRowRef}
@@ -574,7 +574,7 @@ function SummaryEditDialog({
                 <div className="min-w-0 flex-1">
                   <HeroFieldSelect
                     value={draftToKey}
-                    placeholder="Select dropoff"
+                    placeholder={tr("book.selectDropoff")}
                     options={toOptions.map((p) => ({
                       value: p.key,
                       label: p.label,
@@ -582,7 +582,7 @@ function SummaryEditDialog({
                     onChange={onToChange}
                     anchor={toRowRef}
                     mobileSheet
-                    sheetTitle="To"
+                    sheetTitle={tr("book.toLabel")}
                   />
                 </div>
               </div>

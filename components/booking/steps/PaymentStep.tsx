@@ -182,18 +182,18 @@ function Recap() {
         : []),
       {
         icon: ArrowLeftRightIcon,
-        label: "Direction",
+        label: tr("book.direction"),
         value:
           direction === "airport_to_dest"
-            ? "Airport → Destination"
+            ? tr("confirm.dirAirportToDest")
             : direction === "dest_to_airport"
-              ? "Destination → Airport"
-              : "City → City",
+              ? tr("confirm.dirDestToAirport")
+              : tr("confirm.dirCityToCity"),
       },
       {
         icon: CarIcon,
-        label: "Vehicle",
-        value: `${vehicle?.label ?? vehicleType}${meetAndGreet ? " · Meet & greet" : ""}`,
+        label: tr("book.vehicle"),
+        value: `${vehicle?.label ?? vehicleType}${meetAndGreet ? ` · ${tr("book.meetAndGreet")}` : ""}`,
       },
       {
         icon: UsersIcon,
@@ -210,14 +210,20 @@ function Recap() {
               }),
       },
       ...(flightNumber
-        ? [{ icon: PlaneIcon, label: "Flight", value: flightNumber }]
+        ? [{ icon: PlaneIcon, label: tr("book.flight"), value: flightNumber }]
         : []),
       ...(seatParts.length > 0
-        ? [{ icon: BabyIcon, label: "Child seats", value: seatParts.join(" · ") }]
+        ? [
+            {
+              icon: BabyIcon,
+              label: tr("book.childSeats"),
+              value: seatParts.join(" · "),
+            },
+          ]
         : []),
       {
         icon: UserIcon,
-        label: "Contact",
+        label: tr("book.contact"),
         value: `${customer.name} · ${customer.email}`,
       },
     ]

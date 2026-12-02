@@ -498,8 +498,8 @@ export function RouteStep() {
           >
             <PlaceSelect
               id="from-place"
-              label="From"
-              placeholder="Select pickup"
+              label={tr("book.fromLabel")}
+              placeholder={tr("book.selectPickup")}
               options={fromOptions}
               value={fromKey}
               loading={!config}
@@ -514,17 +514,17 @@ export function RouteStep() {
                 className="gap-1.5"
                 disabled={!fromKey || !toKey}
                 onClick={swapPlaces}
-                aria-label="Swap From and To"
+                aria-label={tr("book.swap")}
               >
                 <ArrowUpDownIcon className="size-4" />
-                Swap
+                {tr("book.swap")}
               </Button>
             </div>
 
             <PlaceSelect
               id="to-place"
-              label="To"
-              placeholder="Select dropoff"
+              label={tr("book.toLabel")}
+              placeholder={tr("book.selectDropoff")}
               options={toOptions}
               value={toKey}
               loading={!config}
