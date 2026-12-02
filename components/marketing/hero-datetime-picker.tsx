@@ -13,7 +13,8 @@ import {
   MIN_PICKUP_LEAD_LABEL,
 } from "@/lib/pickup-lead-time"
 import { APP_TIMEZONE, formatHour24Option } from "@/lib/format"
-import { useT } from "@/lib/i18n/use-locale"
+import type { Locale } from "@/lib/i18n/locales"
+import { useLocale, useT } from "@/lib/i18n/use-locale"
 import {
   getZonedWallTime,
   zonedWallTimeToIso,
@@ -27,7 +28,25 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet"
 
-const WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"] as const
+const INTL_LOCALE: Record<Locale, string> = {
+  en: "en-GB",
+  it: "it-IT",
+  de: "de-DE",
+  pl: "pl-PL",
+  tr: "tr-TR",
+  uk: "uk-UA",
+  ru: "ru-RU",
+}
+
+function localizedWeekdays(intlLocale: string): string[] {
+  // 2024-01-07 is a Sunday; build Sun..Sat 2-letter uppercase labels.
+  return Array.from({ length: 7 }, (_, i) => {
+    const label = new Date(2024, 0, 7 + i).toLocaleDateString(intlLocale, {
+      weekday: "short",
+    })
+    return label.replace(/\.$/, "").slice(0, 2).toUpperCase()
+  })
+}
 
 function startOfDay(d: Date) {
   const x = new Date(d)
@@ -78,6 +97,12 @@ function CalendarPanel({
   open: boolean
   layout: "dropdown" | "sheet"
 }) {
+  const locale = useLocale()
+  const intlLocale = INTL_LOCALE[locale] ?? "en-GB"
+  const weekdays = React.useMemo(
+    () => localizedWeekdays(intlLocale),
+    [intlLocale],
+  )
   const tr = useT()
   const initialWall = getZonedWallTime(value ? new Date(value) : earliest)
   const [view, setView] = React.useState(
@@ -180,7 +205,7 @@ function CalendarPanel({
     onOpenChange(false)
   }
 
-  const monthLabel = view.toLocaleDateString("en-GB", {
+  const monthLabel = view.toLocaleDateString(intlLocale, {
     month: "long",
     year: "numeric",
   })
@@ -242,8 +267,8 @@ function CalendarPanel({
       </div>
 
       <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-        {WEEKDAYS.map((d) => (
-          <div key={d} className="py-1">
+        {weekdays.map((d, idx) => (
+          <div key={`${d}-${idx}`} className="py-1">
             {d}
           </div>
         ))}
@@ -464,20 +489,21 @@ export function HeroDateTimePicker({
   )
 }
 
-export function formatHeroDateLabel(iso: string | null) {
+export function formatHeroDateLabel(iso: string | null, locale: Locale = "en") {
   if (!iso) return "Add date & time"
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return "Add date & time"
-  const day = d.toLocaleDateString("en-GB", {
+  const intlLocale = INTL_LOCALE[locale] ?? "en-GB"
+  const day = d.toLocaleDateString(intlLocale, {
     weekday: "short",
     timeZone: APP_TIMEZONE,
   })
-  const date = d.toLocaleDateString("en-GB", {
+  const date = d.toLocaleDateString(intlLocale, {
     day: "numeric",
     month: "short",
     timeZone: APP_TIMEZONE,
   })
-  const time = d.toLocaleTimeString("en-GB", {
+  const time = d.toLocaleTimeString(intlLocale, {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,

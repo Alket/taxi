@@ -71,23 +71,25 @@ export function DestinationCard({
           </p>
         ) : null}
 
-        <h3 className="mt-1.5 font-brand text-2xl font-extrabold tracking-tight text-brand transition-colors duration-200 group-hover:text-brand-accent">
+        <h3 className="mt-1.5 font-brand text-[1.3rem] font-extrabold tracking-tight text-brand transition-colors duration-200 group-hover:text-brand-accent sm:text-2xl">
           {destination.name}
         </h3>
 
-        <p className="mt-2 line-clamp-2 flex-1 text-sm leading-relaxed text-brand/75">
+        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-brand/75">
           {destination.description}
         </p>
 
-        <div className="mt-5 flex items-center justify-between gap-3 border-t border-border/70 pt-4">
-          <span className="text-base font-extrabold tracking-tight text-brand sm:text-lg">
-            {t(locale, "cta.from", { price: destination.priceFrom })}
-          </span>
+        <div className="mt-auto pt-5">
+          <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-4">
+            <span className="text-base font-extrabold tracking-tight text-brand sm:text-lg">
+              {t(locale, "cta.from", { price: destination.priceFrom })}
+            </span>
 
-          <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-brand-accent transition-transform duration-200 group-hover:translate-x-0.5">
-            <span>{t(locale, "cta.bookTransfer")}</span>
-            <ArrowRight className="size-4" aria-hidden />
-          </span>
+            <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-brand-accent transition-transform duration-200 group-hover:translate-x-0.5">
+              <span>{t(locale, "cta.bookTransfer")}</span>
+              <ArrowRight className="size-4" aria-hidden />
+            </span>
+          </div>
         </div>
       </div>
     </Link>

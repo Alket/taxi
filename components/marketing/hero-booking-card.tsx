@@ -896,7 +896,7 @@ export function HeroBookingCard() {
                   )}
                 >
                   {pickupDateTime
-                    ? formatHeroDateLabel(pickupDateTime)
+                    ? formatHeroDateLabel(pickupDateTime, locale)
                     : tr("book.addPickup")}
                 </span>
               </button>
@@ -930,7 +930,7 @@ export function HeroBookingCard() {
                     )}
                   >
                     {returnDateTime
-                      ? formatHeroDateLabel(returnDateTime)
+                      ? formatHeroDateLabel(returnDateTime, locale)
                       : tr("book.addReturn")}
                   </span>
                 </button>
