@@ -452,7 +452,7 @@ export function RouteStep() {
         <div className="flex items-center gap-3 rounded-lg border bg-muted/20 px-3 py-3">
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-              From
+              {tr("book.fromLabel")}
             </p>
             <p className="truncate text-sm font-bold text-brand">
               {heroRouteLabels.from || "—"}
@@ -461,7 +461,7 @@ export function RouteStep() {
           <ArrowRightIcon className="size-4 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-              To
+              {tr("book.toLabel")}
             </p>
             <p className="truncate text-sm font-bold text-brand">
               {heroRouteLabels.to || "—"}
