@@ -95,7 +95,7 @@ export function HomeLanding({
               priority
               fetchPriority="high"
               quality={60}
-              sizes="(max-width: 640px) 640px, 100vw"
+              sizes="(max-width: 640px) 280px, 100vw"
               className="object-cover object-[72%_center] md:object-[80%_center]"
             />
             <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(8,18,22,0.62)_0%,rgba(8,18,22,0.38)_45%,rgba(8,18,22,0.75)_100%)] md:bg-[linear-gradient(105deg,rgba(8,18,22,0.8)_0%,rgba(8,18,22,0.58)_45%,rgba(8,18,22,0.25)_100%)]" />
