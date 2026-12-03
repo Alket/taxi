@@ -2,7 +2,7 @@
 
 import Script from "next/script"
 import { usePathname } from "next/navigation"
-import { useEffect, useSyncExternalStore } from "react"
+import { useEffect, useState, useSyncExternalStore } from "react"
 
 import {
   COOKIE_CONSENT_EVENT,
@@ -94,11 +94,37 @@ export function GoogleTagManager({
     () => null,
   )
   const staff = isStaffPath(pathname)
+  const [engaged, setEngaged] = useState(false)
+
+  // Defer loading gtm.js until first user interaction or explicit cookie choice
+  // so 295 KiB of third-party tag manager JS does not compete with mobile LCP.
+  useEffect(() => {
+    if (!id || staff || engaged) return
+    if (consent?.decided) {
+      setEngaged(true)
+      return
+    }
+    const trigger = () => setEngaged(true)
+    const events: (keyof WindowEventMap)[] = [
+      "pointerdown",
+      "scroll",
+      "keydown",
+      "touchstart",
+    ]
+    for (const event of events) {
+      window.addEventListener(event, trigger, { once: true, passive: true })
+    }
+    return () => {
+      for (const event of events) {
+        window.removeEventListener(event, trigger)
+      }
+    }
+  }, [id, staff, engaged, consent?.decided])
 
   useEffect(() => {
-    if (!id || staff) return
+    if (!id || staff || !engaged) return
     applyGoogleConsentUpdate(consent)
-  }, [consent, id, staff])
+  }, [consent, id, staff, engaged])
 
   if (!id || staff) return null
 
@@ -127,13 +153,15 @@ export function GoogleTagManager({
 
   return (
     <>
-      <Script
-        id="google-tag-manager"
-        strategy="lazyOnload"
-        onReady={() => applyGoogleConsentUpdate(getCookieConsentSnapshot())}
-      >
-        {bootstrap}
-      </Script>
+      {engaged ? (
+        <Script
+          id="google-tag-manager"
+          strategy="afterInteractive"
+          onReady={() => applyGoogleConsentUpdate(getCookieConsentSnapshot())}
+        >
+          {bootstrap}
+        </Script>
+      ) : null}
       <noscript>
         <iframe
           src={`https://www.googletagmanager.com/ns.html?id=${id}`}
