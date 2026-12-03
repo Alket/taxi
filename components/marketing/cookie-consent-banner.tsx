@@ -140,18 +140,18 @@ export function CookieConsentBanner({
       aria-describedby="cookie-consent-desc"
     >
       <MarketingContainer>
-        <div className="rounded-3xl border border-border bg-brand-surface p-5 shadow-[0_-8px_40px_rgba(15,23,42,0.12)] sm:p-6">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
+        <div className="rounded-2xl border border-border bg-brand-surface p-3.5 shadow-[0_-8px_40px_rgba(15,23,42,0.12)] sm:rounded-3xl sm:p-6">
+          <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
             <div className="min-w-0 flex-1">
               <p
                 id="cookie-consent-title"
-                className="text-base font-extrabold tracking-tight text-brand"
+                className="text-sm font-extrabold tracking-tight text-brand sm:text-base"
               >
                 {tr("cookies.bannerTitle")}
               </p>
               <p
                 id="cookie-consent-desc"
-                className="mt-1.5 text-sm leading-relaxed text-muted-foreground"
+                className="mt-1 text-xs leading-relaxed text-muted-foreground sm:mt-1.5 sm:text-sm"
               >
                 {tr("cookies.bannerBody")}{" "}
                 <Link
@@ -163,7 +163,7 @@ export function CookieConsentBanner({
               </p>
 
               {customize ? (
-                <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                <div className="mt-3 grid gap-2 sm:mt-4 sm:grid-cols-3">
                   <CategoryToggle
                     id="cookie-necessary"
                     label={tr("cookies.necessary")}
@@ -193,17 +193,17 @@ export function CookieConsentBanner({
               ) : null}
             </div>
 
-            <div className="flex shrink-0 flex-col gap-2 sm:flex-row sm:flex-wrap lg:flex-col xl:flex-row">
+            <div className="grid shrink-0 grid-cols-2 gap-2 sm:flex sm:flex-row sm:flex-wrap lg:flex-col xl:flex-row">
               <button
                 type="button"
-                className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-brand-page px-5 text-sm font-bold text-brand transition-colors hover:bg-muted"
+                className="inline-flex h-10 items-center justify-center rounded-full border border-border bg-brand-page px-4 text-xs font-bold text-brand transition-colors hover:bg-muted sm:h-11 sm:px-5 sm:text-sm"
                 onClick={() => save(DEFAULT_REJECTED_CONSENT)}
               >
                 {tr("cookies.reject")}
               </button>
               <button
                 type="button"
-                className="inline-flex h-11 items-center justify-center rounded-full border border-border bg-brand-page px-5 text-sm font-bold text-brand transition-colors hover:bg-muted"
+                className="inline-flex h-10 items-center justify-center rounded-full border border-border bg-brand-page px-4 text-xs font-bold text-brand transition-colors hover:bg-muted sm:h-11 sm:px-5 sm:text-sm"
                 onClick={() =>
                   customize
                     ? save({ ...categories, necessary: true })
@@ -214,7 +214,7 @@ export function CookieConsentBanner({
               </button>
               <button
                 type="button"
-                className="inline-flex h-11 items-center justify-center rounded-full bg-brand-accent px-5 text-sm font-extrabold text-white transition-colors hover:bg-brand-accent-hover"
+                className="col-span-2 inline-flex h-10 items-center justify-center rounded-full bg-brand-accent px-5 text-xs font-extrabold text-white transition-colors hover:bg-brand-accent-hover sm:h-11 sm:text-sm"
                 onClick={() => save(DEFAULT_ACCEPTED_CONSENT)}
               >
                 {tr("cookies.accept")}
