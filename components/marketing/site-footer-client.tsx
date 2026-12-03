@@ -246,7 +246,7 @@ export function SiteFooterClient({
 
         <div className="flex flex-col-reverse flex-wrap items-start justify-between gap-5 border-t border-border/80 pt-8 sm:flex-row sm:items-center">
           <div className="flex flex-col gap-2">
-            <p className="m-0 text-[13px] text-brand/70 dark:text-muted-foreground">
+            <p className="m-0 text-[13px] text-brand/80 dark:text-muted-foreground">
               &copy; {year} {companyName}. {tr("footer.location")}{" "}
               {tr("footer.rights")}
             </p>

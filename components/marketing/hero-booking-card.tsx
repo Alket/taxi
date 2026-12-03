@@ -778,7 +778,7 @@ export function HeroBookingCard() {
               "rounded-full py-2.5 text-sm font-extrabold transition-all duration-200",
               !isRoundTrip
                 ? "bg-brand-surface text-brand shadow-xs"
-                : "text-brand/65 hover:text-brand",
+                : "text-brand/80 hover:text-brand",
             )}
           >
             {tr("book.oneWay")}
@@ -790,7 +790,7 @@ export function HeroBookingCard() {
               "rounded-full py-2.5 text-sm font-extrabold transition-all duration-200",
               isRoundTrip
                 ? "bg-brand-surface text-brand shadow-xs"
-                : "text-brand/65 hover:text-brand",
+                : "text-brand/80 hover:text-brand",
             )}
           >
             {tr("book.return")}
@@ -892,7 +892,7 @@ export function HeroBookingCard() {
                 <span
                   className={cn(
                     "text-sm font-bold",
-                    pickupDateTime ? "text-brand" : "text-brand/60",
+                    pickupDateTime ? "text-brand" : "text-brand/80",
                   )}
                 >
                   {pickupDateTime
@@ -926,7 +926,7 @@ export function HeroBookingCard() {
                   <span
                     className={cn(
                       "text-sm font-bold",
-                      returnDateTime ? "text-brand" : "text-brand/60",
+                      returnDateTime ? "text-brand" : "text-brand/80",
                     )}
                   >
                     {returnDateTime

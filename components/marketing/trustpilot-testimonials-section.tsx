@@ -98,6 +98,7 @@ function TpBoxStars({
   return (
     <span
       className="inline-flex items-center gap-1"
+      role="img"
       aria-label={`${clamped} out of 5`}
     >
       {Array.from({ length: 5 }, (_, i) => {
@@ -195,7 +196,7 @@ function ReviewCard({ item }: { item: PublicTpTestimonial }) {
       {/* Top Row: Trustpilot Box Stars + Verified Badge */}
       <div className="flex items-center justify-between gap-2">
         <TpBoxStars value={item.rating} size="sm" />
-        <span className="inline-flex items-center gap-1 rounded-full bg-[#00b67a]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#008559]">
+        <span className="inline-flex items-center gap-1 rounded-full bg-[#00b67a]/10 px-2.5 py-0.5 text-[11px] font-bold text-[#0b6b4b]">
           <CheckCircle2 className="size-3 shrink-0" aria-hidden />
           <span>Verified</span>
         </span>
@@ -365,7 +366,7 @@ export function TrustpilotTestimonialsContent({
           </div>
         </div>
 
-        <p className="mt-4 text-xs leading-relaxed text-brand/65">
+        <p className="mt-4 text-xs leading-relaxed text-brand/80">
           {summary.disclaimer?.trim() ||
             "Selection of 5 star reviews from verified customers."}
         </p>
@@ -427,7 +428,7 @@ export function TrustpilotTestimonialsContent({
                           aria-label={`Go to review slide ${idx + 1}`}
                           aria-current={isActive ? "true" : undefined}
                           onClick={() => emblaApi?.scrollTo(idx)}
-                          className="group flex py-1.5 focus-visible:outline-none"
+                          className="group flex min-h-6 min-w-6 items-center justify-center px-1.5 py-2 focus-visible:outline-none"
                         >
                           <span
                             className={cn(

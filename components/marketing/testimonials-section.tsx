@@ -47,6 +47,7 @@ function Stars({ value }: { value: number }) {
   return (
     <span
       className="inline-flex items-center gap-0.5"
+      role="img"
       aria-label={`${value} out of 5`}
     >
       {Array.from({ length: 5 }, (_, i) => (

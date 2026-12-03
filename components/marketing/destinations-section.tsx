@@ -151,7 +151,7 @@ export function DestinationsSection({
 
         {scrollSnaps.length > 1 ? (
           <div
-            className="mt-6 flex items-center justify-center gap-2"
+            className="mt-6 flex items-center justify-center gap-1"
             role="group"
             aria-label="Carousel pagination"
           >
@@ -164,7 +164,7 @@ export function DestinationsSection({
                   aria-label={`Go to slide ${idx + 1}`}
                   aria-current={isActive ? "true" : undefined}
                   onClick={() => emblaApi?.scrollTo(idx)}
-                  className="group flex py-2 focus-visible:outline-none"
+                  className="group flex min-h-6 min-w-6 items-center justify-center px-1.5 py-2 focus-visible:outline-none"
                 >
                   <span
                     className={cn(

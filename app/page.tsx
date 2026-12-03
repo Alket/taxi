@@ -1,4 +1,5 @@
 import { cache } from "react"
+import { unstable_cache } from "next/cache"
 import type { Metadata } from "next"
 
 import { JsonLd } from "@/components/marketing/json-ld"
@@ -27,6 +28,24 @@ export const dynamic = "force-dynamic"
 
 const loadHomeContent = cache((locale: string) =>
   resolvePageContent("home", locale),
+)
+
+const loadCachedHomeBundle = unstable_cache(
+  async (locale: string) => {
+    const [page, destinations, settings, initialReviews] = await Promise.all([
+      resolvePageContent("home", locale),
+      resolveDestinationCards(locale, { featuredOnly: true }),
+      getSettings().catch(() => null),
+      listPublicReviews({ limit: 6 }).catch(() => []),
+    ])
+    const copy = await resolveHomeMarketingCopy(
+      page?.sections ?? [],
+      page?.ogImage,
+    )
+    return { page, destinations, settings, initialReviews, copy }
+  },
+  ["home-page-bundle-v1"],
+  { revalidate: 60 },
 )
 
 type PageProps = {
@@ -83,18 +102,11 @@ export async function generateMetadata({
 
 export default async function HomePage() {
   const locale = await getRequestLocale()
-  const [page, destinations, settings, initialReviews, initialConsent] =
+  const [{ page, destinations, settings, initialReviews, copy }, initialConsent] =
     await Promise.all([
-      loadHomeContent(locale),
-      resolveDestinationCards(locale, { featuredOnly: true }),
-      getSettings().catch(() => null),
-      listPublicReviews({ limit: 6 }).catch(() => []),
+      loadCachedHomeBundle(locale),
       hasCookieConsentDecision(),
     ])
-  const copy = await resolveHomeMarketingCopy(
-    page?.sections ?? [],
-    page?.ogImage,
-  )
 
   const companyName = settings?.companyName || "Landed Albania"
   const webSiteJsonLd = buildWebSiteJsonLd({
