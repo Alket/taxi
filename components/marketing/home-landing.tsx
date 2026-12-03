@@ -81,29 +81,6 @@ export function HomeLanding({
     <div className="brand-frontend min-h-svh bg-white font-brand text-brand antialiased">
       <InitialHashScroll />
       <MarketingPreloader scope="home" />
-      <style>{`
-        @keyframes home-fade-up {
-          from { opacity: 0.01; transform: translateY(12px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        .home-fade-up {
-          animation: home-fade-up 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
-        }
-        .home-fade-up-delay {
-          animation: home-fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
-        }
-        .home-card-enter {
-          animation: home-fade-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both;
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .home-fade-up,
-          .home-fade-up-delay,
-          .home-card-enter,
-          .home-hero-bg {
-            animation: none;
-          }
-        }
-      `}</style>
 
       <SiteHeader />
 
@@ -117,6 +94,7 @@ export function HomeLanding({
               fill
               priority
               fetchPriority="high"
+              quality={65}
               sizes="100vw"
               className="object-cover object-[72%_center] md:object-[80%_center]"
             />
@@ -125,11 +103,11 @@ export function HomeLanding({
 
           <MarketingContainer className="relative z-20 pb-8 md:flex md:flex-1 md:items-center md:pb-12 md:pt-32 lg:pt-36">
             <div className="grid w-full gap-0 md:grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] md:items-center md:gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(22rem,26rem)] lg:gap-14">
-              <div className="home-fade-up flex min-h-[max(65svh,22rem)] w-full flex-col items-start justify-center pt-[calc(80px+2.5rem)] pb-12 text-white sm:min-h-[max(70svh,22rem)] md:block md:min-h-0 md:max-w-3xl md:pt-0 md:pb-0">
+              <div className="flex min-h-[max(65svh,22rem)] w-full flex-col items-start justify-center pt-[calc(80px+2.5rem)] pb-12 text-white sm:min-h-[max(70svh,22rem)] md:block md:min-h-0 md:max-w-3xl md:pt-0 md:pb-0">
                 <h1 className="font-brand text-[1.85rem] font-extrabold leading-[1.1] tracking-tight text-white text-balance sm:text-3xl md:text-[clamp(2.5rem,5.5vw,4.25rem)] md:leading-[1.06]">
                   {headingLines(copy.hero.heading)}
                 </h1>
-                <p className="home-fade-up-delay mt-3 max-w-sm text-sm leading-relaxed text-white/90 sm:text-base md:mt-4 md:max-w-xl md:text-lg">
+                <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/90 sm:text-base md:mt-4 md:max-w-xl md:text-lg">
                   {copy.hero.text}
                 </p>
                 {copy.hero.showTrustpilot ? (
@@ -139,7 +117,7 @@ export function HomeLanding({
 
               <div
                 id="book"
-                className="home-card-enter -mt-6 w-full max-w-none scroll-mt-28 justify-self-stretch md:mt-0 md:max-w-none md:justify-self-end"
+                className="-mt-6 w-full max-w-none scroll-mt-28 justify-self-stretch md:mt-0 md:max-w-none md:justify-self-end"
               >
                 <Suspense fallback={<HeroBookingFallback />}>
                   <HeroBookingCard />

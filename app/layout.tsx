@@ -19,11 +19,13 @@ const inter = Inter({
   subsets: ["latin", "latin-ext", "cyrillic"],
   variable: "--font-inter",
   display: "swap",
+  preload: false,
 })
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin", "latin-ext", "cyrillic"],
   variable: "--font-jetbrains-mono",
   display: "swap",
+  preload: false,
 })
 
 /**
