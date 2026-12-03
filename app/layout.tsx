@@ -154,6 +154,12 @@ export default async function RootLayout({
       className={`${inter.variable} ${jetbrainsMono.variable} ${museoSans.variable}`}
     >
       <head>
+        <link
+          rel="alternate"
+          type="text/plain"
+          href="/llms.txt"
+          title="LLMs.txt"
+        />
         {/* Trustpilot asks for the invitejs register snippet in <head> on every page */}
         <TrustpilotInviteBootstrap integrationKey={trustpilotKey} />
       </head>

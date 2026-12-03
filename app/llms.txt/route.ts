@@ -32,62 +32,38 @@ function cleanLine(text: string | null | undefined, maxLen = 180): string {
 export async function GET() {
   const baseUrl = getAppBaseUrl().replace(/\/+$/, "")
 
-  let companyName = "Landed Albania"
-  let supportEmail = ""
-  let supportPhone = ""
-
-  try {
-    const settings = await getSettingsRow()
-    if (settings.companyName) companyName = settings.companyName
-    if (settings.supportEmail) supportEmail = settings.supportEmail
-    if (settings.supportPhone) supportPhone = settings.supportPhone
-  } catch {
-    // Use defaults if settings are unavailable.
-  }
-
-  let zonePrices = new Map<string, string>()
-  try {
-    const zones = await prisma.zone.findMany({
-      where: { active: true },
-      orderBy: { name: "asc" },
-      include: {
-        pricingRules: {
+  const [settings, zones, transfers, destinations, blogPosts] =
+    await Promise.all([
+      getSettingsRow().catch(() => null),
+      prisma.zone
+        .findMany({
           where: { active: true },
-          orderBy: { vehicleType: "asc" },
-        },
-      },
-    })
-    for (const zone of zones) {
-      const summary = zone.pricingRules
-        .map((r) => `${r.vehicleType} €${Number(r.baseFare).toFixed(0)}`)
-        .join(", ")
-      if (summary) {
-        zonePrices.set(zone.name.toLowerCase(), summary)
-      }
+          orderBy: { name: "asc" },
+          include: {
+            pricingRules: {
+              where: { active: true },
+              orderBy: { vehicleType: "asc" },
+            },
+          },
+        })
+        .catch(() => []),
+      listAdminTransfers().catch(() => []),
+      resolveDestinationCards("en").catch(() => []),
+      listBlogPostsFromCms().catch(() => []),
+    ])
+
+  const companyName = settings?.companyName || "Landed Albania"
+  const supportEmail = settings?.supportEmail || ""
+  const supportPhone = settings?.supportPhone || ""
+
+  const zonePrices = new Map<string, string>()
+  for (const zone of zones) {
+    const summary = zone.pricingRules
+      .map((r) => `${r.vehicleType} €${Number(r.baseFare).toFixed(0)}`)
+      .join(", ")
+    if (summary) {
+      zonePrices.set(zone.name.toLowerCase(), summary)
     }
-  } catch {
-    zonePrices = new Map()
-  }
-
-  let transfers: Awaited<ReturnType<typeof listAdminTransfers>> = []
-  try {
-    transfers = await listAdminTransfers()
-  } catch {
-    transfers = []
-  }
-
-  let destinations: Awaited<ReturnType<typeof resolveDestinationCards>> = []
-  try {
-    destinations = await resolveDestinationCards("en")
-  } catch {
-    destinations = []
-  }
-
-  let blogPosts: Awaited<ReturnType<typeof listBlogPostsFromCms>> = []
-  try {
-    blogPosts = await listBlogPostsFromCms()
-  } catch {
-    blogPosts = []
   }
 
   const lines: string[] = [
