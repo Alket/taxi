@@ -64,7 +64,7 @@ export function SiteHeader({ className }: { className?: string }) {
             >
               <Image
                 src="/marketing/logo.svg"
-                alt=""
+                alt="Landed Albania"
                 width={207}
                 height={150}
                 className="h-9 w-auto shrink-0 sm:h-10"

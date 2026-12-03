@@ -50,7 +50,7 @@ export function MarketingPreloaderMark({
       <div className="flex flex-col items-center gap-5">
         <Image
           src="/marketing/logo.svg"
-          alt=""
+          alt="Landed Albania"
           width={207}
           height={150}
           className="marketing-preloader-logo h-11 w-auto sm:h-12"
