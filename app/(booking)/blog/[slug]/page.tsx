@@ -30,10 +30,12 @@ import {
   localizeFallbackSearchCopy,
   searchTitle,
 } from "@/lib/seo/search-meta"
+import { getSettings } from "@/lib/settings"
 import {
   buildBlogPostingJsonLd,
   buildBreadcrumbJsonLd,
   buildFaqPageJsonLd,
+  buildLocalBusinessJsonLd,
 } from "@/lib/structured-data"
 
 export const dynamic = "force-dynamic"
@@ -116,10 +118,11 @@ export async function generateMetadata({
 export default async function BlogPostPage({ params }: PageProps) {
   const { slug } = await params
   const locale = await getRequestLocale()
-  const [pageRecord, catalog, destinationCards] = await Promise.all([
+  const [pageRecord, catalog, destinationCards, settings] = await Promise.all([
     loadBlogPageRecord(slug, locale),
     getBlogCatalog(),
     resolveDestinationCards(locale),
+    getSettings(),
   ])
   const post = pageRecord ? pageContentToBlogPost(pageRecord) : null
   if (!post) notFound()
@@ -130,6 +133,15 @@ export default async function BlogPostPage({ params }: PageProps) {
   const path = `/blog/${post.slug}`
   const localizedPath = localePath(path, locale)
   const faqLd = buildFaqPageJsonLd(post.faq)
+  const companyName = settings.companyName?.trim() || "Landed Albania"
+  const taxiServiceLd = buildLocalBusinessJsonLd({
+    name: companyName,
+    description:
+      "Private Tirana Airport transfers across Albania with fixed fares, flight tracking, meet-and-greet, and 24/7 WhatsApp support.",
+    telephone: settings.supportPhone || undefined,
+    email: settings.supportEmail || undefined,
+    image: post.heroImage.src,
+  })
 
   return (
     <>
@@ -143,8 +155,10 @@ export default async function BlogPostPage({ params }: PageProps) {
           dateModified: post.updatedAt,
           authorName: author.name,
           inLanguage: locale,
+          publisherName: companyName,
         })}
       />
+      <JsonLd data={taxiServiceLd} />
       <JsonLd
         data={buildBreadcrumbJsonLd([
           { name: t(locale, "nav.home") || "Home", url: localePath("/", locale) },
