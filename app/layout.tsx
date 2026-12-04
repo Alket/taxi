@@ -3,6 +3,7 @@ import { Inter, JetBrains_Mono, Mulish } from "next/font/google"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "@/components/ui/sonner"
 import { AppThemeProvider } from "@/components/admin/theme-provider"
+import { AttributionTracker } from "@/components/marketing/attribution-tracker"
 import {
   GoogleTagManager,
 } from "@/components/marketing/google-tag-manager"
@@ -167,6 +168,7 @@ export default async function RootLayout({
       </head>
       <body className="font-sans antialiased">
         <RouteProgressBar />
+        <AttributionTracker />
         <GoogleTagManager containerId={gtmContainerId} />
         {/* TrustBox widget bootstrap (Review Collector, etc.) */}
         <TrustpilotWidgetBootstrap />

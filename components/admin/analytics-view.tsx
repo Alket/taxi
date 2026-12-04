@@ -11,7 +11,11 @@ import {
   CarIcon,
   CreditCardIcon,
   DownloadIcon,
+  GlobeIcon,
+  Link2Icon,
   MapPinIcon,
+  MessageCircleIcon,
+  MousePointerClickIcon,
   RefreshCwIcon,
   TrendingUpIcon,
   UsersIcon,
@@ -142,6 +146,29 @@ function exportCsv(report: AnalyticsReport) {
     ...report.byVehicle.map(
       (row) => `${csvCell(row.label)},${row.count},${row.amount}`,
     ),
+    ...(report.acquisition
+      ? [
+          "",
+          "Bookings by source",
+          "Channel,Bookings,Share %,Booking value",
+          ...report.acquisition.byChannel.map(
+            (row) =>
+              `${csvCell(row.label)},${row.bookingCount},${row.sharePct},${row.revenue}`,
+          ),
+          "",
+          "Top converting landing pages",
+          "Path,Bookings,Booking value",
+          ...report.acquisition.topLandingPages.map(
+            (row) =>
+              `${csvCell(row.path)},${row.bookingCount},${row.revenue}`,
+          ),
+          "",
+          "Cookieless conversion events",
+          `Quotes started,${report.acquisition.events.quotesStarted}`,
+          `WhatsApp clicks,${report.acquisition.events.whatsappClicks}`,
+          `Bookings created,${report.acquisition.events.bookingsCreated}`,
+        ]
+      : []),
   ]
 
   const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8" })
@@ -676,6 +703,10 @@ export function AnalyticsView() {
               />
             </div>
 
+            {data.acquisition ? (
+              <SourcesAndConversionsSection acquisition={data.acquisition} />
+            ) : null}
+
             <Card className="shadow-xs">
               <CardHeader>
                 <CardTitle className="text-base">Additional metrics</CardTitle>
@@ -840,6 +871,217 @@ function MetricRow({ label, value }: { label: string; value: string }) {
     <div className="rounded-xl border bg-muted/25 px-4 py-3">
       <p className="text-xs font-medium text-muted-foreground">{label}</p>
       <p className="mt-1 text-xl font-bold tabular-nums">{value}</p>
+    </div>
+  )
+}
+
+function SourcesAndConversionsSection({
+  acquisition,
+}: {
+  acquisition: AnalyticsReport["acquisition"]
+}) {
+  const { events, byChannel, topLandingPages } = acquisition
+  const maxChannelBookings = byChannel.length
+    ? Math.max(...byChannel.map((r) => r.bookingCount), 1)
+    : 1
+  const quoteToBookingPct =
+    events.quotesStarted > 0
+      ? Math.min(
+          100,
+          Math.round((events.bookingsCreated / events.quotesStarted) * 100),
+        )
+      : null
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h2 className="text-lg font-semibold tracking-tight">
+            Sources &amp; Conversions
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            First-party cookieless attribution — counted for every visitor regardless of cookie banner choice.
+          </p>
+        </div>
+        <p className="text-xs font-medium tabular-nums text-muted-foreground">
+          {acquisition.totalBookings} booking
+          {acquisition.totalBookings === 1 ? "" : "s"} ·{" "}
+          {acquisition.totalRevenueLabel} value
+        </p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-3">
+        <SummaryCard
+          label="Quotes started"
+          value={String(events.quotesStarted)}
+          hint="Hero quote searches sent to /book"
+          icon={MousePointerClickIcon}
+          tone="sky"
+        />
+        <SummaryCard
+          label="WhatsApp clicks"
+          value={String(events.whatsappClicks)}
+          hint="Floating bubble & footer clicks"
+          icon={MessageCircleIcon}
+          tone="emerald"
+        />
+        <SummaryCard
+          label="Bookings created"
+          value={String(events.bookingsCreated)}
+          hint={
+            quoteToBookingPct != null
+              ? `${quoteToBookingPct}% of started quotes`
+              : "Public checkouts submitted"
+          }
+          icon={GlobeIcon}
+          tone="primary"
+        />
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="shadow-xs">
+          <CardHeader>
+            <CardTitle className="text-base">
+              Bookings &amp; value by source
+            </CardTitle>
+            <CardDescription>
+              Grouped by landing referrer or UTM source (created date).
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2.5">
+            {byChannel.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed bg-muted/20 px-4 py-10 text-center">
+                <div className="mb-2.5 flex size-10 items-center justify-center rounded-full bg-muted/70 text-muted-foreground">
+                  <GlobeIcon className="size-4" />
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  No bookings in this date range.
+                </p>
+              </div>
+            ) : (
+              byChannel.map((row) => {
+                const widthPct = Math.max(
+                  4,
+                  Math.round((row.bookingCount / maxChannelBookings) * 100),
+                )
+                return (
+                  <div
+                    key={row.channel}
+                    className="rounded-lg border bg-background/60 px-3.5 py-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {row.label}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {row.bookingCount} booking
+                          {row.bookingCount === 1 ? "" : "s"} ({row.sharePct}%)
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-sm font-semibold tabular-nums">
+                        {row.revenueLabel}
+                      </p>
+                    </div>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-primary/80"
+                        style={{ width: `${widthPct}%` }}
+                      />
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-xs">
+          <CardHeader>
+            <CardTitle className="text-base">
+              Top converting landing pages
+            </CardTitle>
+            <CardDescription>
+              First page visited before completing a booking.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {topLandingPages.length === 0 ? (
+              <div className="flex flex-col items-center justify-center rounded-lg border border-dashed bg-muted/20 px-4 py-10 text-center">
+                <div className="mb-2.5 flex size-10 items-center justify-center rounded-full bg-muted/70 text-muted-foreground">
+                  <Link2Icon className="size-4" />
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  Landing pages will appear here as new bookings arrive.
+                </p>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Landing page</TableHead>
+                    <TableHead className="text-right">Bookings</TableHead>
+                    <TableHead className="text-right">Value</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {topLandingPages.map((row) => (
+                    <TableRow key={row.path}>
+                      <TableCell className="max-w-[240px] truncate font-mono text-xs">
+                        {row.path}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {row.bookingCount}
+                      </TableCell>
+                      <TableCell className="text-right font-medium tabular-nums">
+                        {row.revenueLabel}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {events.byChannel.length > 0 ? (
+        <Card className="shadow-xs">
+          <CardHeader>
+            <CardTitle className="text-base">
+              Conversion events by channel
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Channel</TableHead>
+                  <TableHead className="text-right">Quotes started</TableHead>
+                  <TableHead className="text-right">WhatsApp clicks</TableHead>
+                  <TableHead className="text-right">Bookings created</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {events.byChannel.map((row) => (
+                  <TableRow key={row.channel}>
+                    <TableCell className="font-medium">{row.label}</TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {row.quotesStarted}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {row.whatsappClicks}
+                    </TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">
+                      {row.bookingsCreated}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      ) : null}
     </div>
   )
 }

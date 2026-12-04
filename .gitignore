@@ -38,3 +38,9 @@ pnpm-debug.log*
 # User-uploaded CMS images (keep folder via .gitkeep)
 public/uploads/pages/*
 !public/uploads/pages/.gitkeep
+
+# Local notes, screenshots, backups, and Windows Zone.Identifier metadata
+Screenshot_4.png
+backups/pre_import_20261204_0945.sql
+chatgpt-geo-optimization-plan.md
+*:Zone.Identifier

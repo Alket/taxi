@@ -262,6 +262,13 @@ model Booking {
   zoneId                String?
   /** Dropoff zone for zone_to_zone trips; null for airport corridors. */
   toZoneId              String?
+  /** First-party, cookieless acquisition attribution captured on booking creation. */
+  acquisitionChannel    String?
+  referrerHost          String?
+  utmSource             String?
+  utmMedium             String?
+  utmCampaign           String?
+  landingPath           String?
   createdAt             DateTime      @default(now())
   updatedAt             DateTime      @updatedAt
 
@@ -294,6 +301,26 @@ model Booking {
   @@index([driverCostUpdatedById])
   @@index([profitCollectedAt])
   @@index([profitCollectedById])
+  @@index([acquisitionChannel])
+  @@index([createdAt])
+}
+
+/**
+ * Cookieless first-party conversion event (aggregate business metrics only).
+ * Stores zero personal data, zero IP addresses, and zero user identifiers.
+ */
+model ConversionEvent {
+  id           String   @id @default(cuid())
+  eventType    String
+  channel      String   @default("direct")
+  referrerHost String?
+  path         String?
+  location     String?
+  createdAt    DateTime @default(now())
+
+  @@index([eventType, createdAt])
+  @@index([channel, createdAt])
+  @@index([createdAt])
 }
 
 /** Server-side PayPal checkout intent — binds orderId → booking/option/amount. */

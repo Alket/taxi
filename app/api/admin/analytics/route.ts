@@ -9,6 +9,7 @@ import {
   roundMoney,
   type PaymentRow,
 } from "@/lib/analytics"
+import { channelLabel } from "@/lib/attribution"
 import { requireStaffSession } from "@/lib/auth"
 import { cashToCollect } from "@/lib/driver-cash"
 import { startOfMonth } from "@/lib/dashboard"
@@ -53,8 +54,14 @@ export async function GET(request: Request) {
         : { driverId: driverIdParam }
       : undefined
 
-  const [paymentRows, forfeitedRows, outstandingRows, profitRows] =
-    await Promise.all([
+  const [
+    paymentRows,
+    forfeitedRows,
+    outstandingRows,
+    profitRows,
+    attributedBookings,
+    conversionEvents,
+  ] = await Promise.all([
     prisma.payment.findMany({
       where: {
         paidAt: { gte: range.start, lte: range.end },
@@ -110,6 +117,27 @@ export async function GET(request: Request) {
       select: {
         totalPrice: true,
         driverCost: true,
+      },
+    }),
+    prisma.booking.findMany({
+      where: {
+        createdAt: { gte: range.start, lte: range.end },
+        status: { notIn: ["cancelled", "abandoned"] },
+        ...(bookingDriverFilter ?? {}),
+      },
+      select: {
+        acquisitionChannel: true,
+        landingPath: true,
+        totalPrice: true,
+      },
+    }),
+    prisma.conversionEvent.findMany({
+      where: {
+        createdAt: { gte: range.start, lte: range.end },
+      },
+      select: {
+        eventType: true,
+        channel: true,
       },
     }),
   ])
@@ -247,6 +275,105 @@ export async function GET(request: Request) {
     },
   })
 
+  // First-party acquisition & cookieless conversion aggregation.
+  const totalAttributedBookings = attributedBookings.length
+  let totalAttributedRevenue = 0
+  const channelMap = new Map<string, { bookingCount: number; revenue: number }>()
+  const landingMap = new Map<string, { bookingCount: number; revenue: number }>()
+
+  for (const row of attributedBookings) {
+    const price = Number(row.totalPrice)
+    totalAttributedRevenue += price
+    const ch = row.acquisitionChannel || "direct"
+    const chBucket = channelMap.get(ch) ?? { bookingCount: 0, revenue: 0 }
+    chBucket.bookingCount += 1
+    chBucket.revenue += price
+    channelMap.set(ch, chBucket)
+
+    if (row.landingPath) {
+      const lpBucket = landingMap.get(row.landingPath) ?? {
+        bookingCount: 0,
+        revenue: 0,
+      }
+      lpBucket.bookingCount += 1
+      lpBucket.revenue += price
+      landingMap.set(row.landingPath, lpBucket)
+    }
+  }
+  totalAttributedRevenue = roundMoney(totalAttributedRevenue)
+
+  const acquisitionByChannel = [...channelMap.entries()]
+    .map(([channel, row]) => {
+      const revenue = roundMoney(row.revenue)
+      return {
+        channel,
+        label: channelLabel(channel),
+        bookingCount: row.bookingCount,
+        revenue,
+        revenueLabel: formatMoney(revenue, currency),
+        sharePct:
+          totalAttributedBookings > 0
+            ? Math.round((row.bookingCount / totalAttributedBookings) * 100)
+            : 0,
+      }
+    })
+    .sort((a, b) => b.bookingCount - a.bookingCount || b.revenue - a.revenue)
+
+  const topLandingPages = [...landingMap.entries()]
+    .map(([path, row]) => {
+      const revenue = roundMoney(row.revenue)
+      return {
+        path,
+        bookingCount: row.bookingCount,
+        revenue,
+        revenueLabel: formatMoney(revenue, currency),
+      }
+    })
+    .sort((a, b) => b.bookingCount - a.bookingCount || b.revenue - a.revenue)
+    .slice(0, 10)
+
+  let whatsappClicks = 0
+  let quotesStarted = 0
+  let bookingsCreated = 0
+  const eventChannelMap = new Map<
+    string,
+    { whatsappClicks: number; quotesStarted: number; bookingsCreated: number }
+  >()
+
+  for (const ev of conversionEvents) {
+    const ch = ev.channel || "direct"
+    const bucket = eventChannelMap.get(ch) ?? {
+      whatsappClicks: 0,
+      quotesStarted: 0,
+      bookingsCreated: 0,
+    }
+    if (ev.eventType === "whatsapp_click") {
+      whatsappClicks += 1
+      bucket.whatsappClicks += 1
+    } else if (ev.eventType === "quote_started") {
+      quotesStarted += 1
+      bucket.quotesStarted += 1
+    } else if (ev.eventType === "booking_completed") {
+      bookingsCreated += 1
+      bucket.bookingsCreated += 1
+    }
+    eventChannelMap.set(ch, bucket)
+  }
+
+  const eventsByChannel = [...eventChannelMap.entries()]
+    .map(([channel, row]) => ({
+      channel,
+      label: channelLabel(channel),
+      ...row,
+    }))
+    .sort(
+      (a, b) =>
+        b.bookingsCreated +
+        b.whatsappClicks +
+        b.quotesStarted -
+        (a.bookingsCreated + a.whatsappClicks + a.quotesStarted),
+    )
+
   const driverFilter =
     driverIdParam && driverIdParam !== "all"
       ? {
@@ -321,6 +448,19 @@ export async function GET(request: Request) {
         count: row.count,
       }))
       .sort((a, b) => b.amount - a.amount),
+    acquisition: {
+      totalBookings: totalAttributedBookings,
+      totalRevenue: totalAttributedRevenue,
+      totalRevenueLabel: formatMoney(totalAttributedRevenue, currency),
+      byChannel: acquisitionByChannel,
+      topLandingPages,
+      events: {
+        whatsappClicks,
+        quotesStarted,
+        bookingsCreated,
+        byChannel: eventsByChannel,
+      },
+    },
   }
 
   return NextResponse.json(report)

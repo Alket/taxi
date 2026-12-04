@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto"
 import { z } from "zod"
 
+import { normalizeAttribution } from "@/lib/attribution"
 import {
   bookingCustomerEmailSchema,
   bookingCustomerNameSchema,
@@ -103,6 +104,17 @@ export const bookingCreateSchema = z
     passengerPhone: z.string().trim().max(50).optional().nullable(),
     passengerNoEmail: z.boolean().optional().default(false),
     bookerRelation: bookerRelationSchema.optional().nullable(),
+    attribution: z
+      .object({
+        acquisitionChannel: z.string().max(40).optional().nullable(),
+        referrerHost: z.string().max(200).optional().nullable(),
+        utmSource: z.string().max(100).optional().nullable(),
+        utmMedium: z.string().max(100).optional().nullable(),
+        utmCampaign: z.string().max(150).optional().nullable(),
+        landingPath: z.string().max(300).optional().nullable(),
+      })
+      .optional()
+      .nullable(),
   })
   .superRefine((data, ctx) => {
     const hasToZone = Boolean(data.toZoneId)
@@ -466,6 +478,10 @@ export async function createBookingsFromInput(
     const initialStatus =
       input.source === "admin" ? ("confirmed" as const) : ("pending" as const)
 
+    const attribution = normalizeAttribution(input.attribution, {
+      isAdmin: input.source === "admin",
+    })
+
     const now = new Date()
     const booking = await prisma.booking.create({
       data: {
@@ -503,6 +519,12 @@ export async function createBookingsFromInput(
         customerId: customer.id,
         zoneId: legZoneId,
         toZoneId: direction === "zone_to_zone" ? legToZoneId : null,
+        acquisitionChannel: attribution.acquisitionChannel,
+        referrerHost: attribution.referrerHost,
+        utmSource: attribution.utmSource,
+        utmMedium: attribution.utmMedium,
+        utmCampaign: attribution.utmCampaign,
+        landingPath: attribution.landingPath,
         statusEvents: {
           create: [{ status: initialStatus, timestamp: now }],
         },
@@ -667,6 +689,23 @@ export async function createBookingsFromInput(
 
   // Newer public checkout replaces older unpaid pending/abandoned ones.
   if (input.source === "public" && createdBookings.length > 0) {
+    const publicAttribution = normalizeAttribution(input.attribution, {
+      isAdmin: false,
+    })
+    try {
+      await prisma.conversionEvent.create({
+        data: {
+          eventType: "booking_completed",
+          channel: publicAttribution.acquisitionChannel,
+          referrerHost: publicAttribution.referrerHost,
+          path: publicAttribution.landingPath ?? "/book",
+          location: "booking_api",
+        },
+      })
+    } catch {
+      // Non-critical telemetry — never block booking creation.
+    }
+
     const { supersedeOlderPublicCheckouts } = await import(
       "@/lib/abandon-checkouts"
     )

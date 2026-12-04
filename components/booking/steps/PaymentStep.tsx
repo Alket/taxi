@@ -31,6 +31,7 @@ import useSWR from "swr"
 import { toast } from "sonner"
 
 import { apiPost, fetcher } from "@/lib/api"
+import { readLandingAttribution } from "@/lib/attribution-client"
 import { navigateToBookingConfirmation } from "@/lib/navigate-to-confirmation"
 import { normalizePaymentOption } from "@/lib/payment-options"
 import { clearPokOrderId, rememberPokOrderId } from "@/lib/pok-order-storage"
@@ -905,6 +906,7 @@ export function PaymentStep() {
               bookerRelation: store.bookedForOther
                 ? store.bookerRelation
                 : null,
+              attribution: readLandingAttribution(),
             }),
           )
 

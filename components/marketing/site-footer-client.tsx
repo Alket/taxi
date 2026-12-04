@@ -6,6 +6,7 @@ import Link from "next/link"
 import { HashLink } from "@/components/marketing/hash-link"
 import { MarketingContainer } from "@/components/marketing/marketing-container"
 import { openCookiePreferences } from "@/lib/cookie-consent"
+import { trackConversionEvent } from "@/lib/attribution-client"
 import { localePath } from "@/lib/i18n/locales"
 import { useLocale, useT } from "@/lib/i18n/use-locale"
 import { cn } from "@/lib/utils"
@@ -226,6 +227,11 @@ export function SiteFooterClient({
               {whatsappUrl ? (
                 <a
                   href={whatsappUrl}
+                  onClick={() =>
+                    trackConversionEvent("whatsapp_click", {
+                      location: "footer_cta",
+                    })
+                  }
                   className={cn(
                     "mt-2 inline-flex w-fit items-center gap-2 rounded-full bg-brand-accent px-5 py-2.5 text-[13.5px] font-bold text-white shadow-sm",
                     "transition-all duration-200",

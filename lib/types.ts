@@ -275,6 +275,42 @@ export interface AnalyticsBreakdownRow {
   count: number
 }
 
+export interface AnalyticsSourceRow {
+  channel: string
+  label: string
+  bookingCount: number
+  revenue: number
+  revenueLabel: string
+  sharePct: number
+}
+
+export interface AnalyticsLandingPageRow {
+  path: string
+  bookingCount: number
+  revenue: number
+  revenueLabel: string
+}
+
+export interface AnalyticsAcquisition {
+  totalBookings: number
+  totalRevenue: number
+  totalRevenueLabel: string
+  byChannel: AnalyticsSourceRow[]
+  topLandingPages: AnalyticsLandingPageRow[]
+  events: {
+    whatsappClicks: number
+    quotesStarted: number
+    bookingsCreated: number
+    byChannel: Array<{
+      channel: string
+      label: string
+      whatsappClicks: number
+      quotesStarted: number
+      bookingsCreated: number
+    }>
+  }
+}
+
 export interface AnalyticsReport {
   dateFrom: string
   dateTo: string
@@ -314,6 +350,7 @@ export interface AnalyticsReport {
   dailySeries: AnalyticsDailyPoint[]
   byZone: AnalyticsBreakdownRow[]
   byVehicle: AnalyticsBreakdownRow[]
+  acquisition: AnalyticsAcquisition
 }
 
 /** Driver-portal analytics (scoped to the logged-in driver). */

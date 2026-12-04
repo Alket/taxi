@@ -1,6 +1,7 @@
 import { getSettings } from "@/lib/settings"
 
 import { SiteFooterClient } from "@/components/marketing/site-footer-client"
+import { WhatsAppBubble } from "@/components/marketing/whatsapp-bubble"
 
 function whatsappUrlFromPhone(phone: string) {
   const cleaned = phone.replace(/\D/g, "")
@@ -20,12 +21,15 @@ export async function SiteFooter() {
   const telHref = supportPhone.replace(/[^\d+]/g, "")
 
   return (
-    <SiteFooterClient
-      companyName={companyName}
-      supportPhone={supportPhone}
-      supportEmail={supportEmail}
-      whatsappUrl={whatsappUrl}
-      telHref={telHref}
-    />
+    <>
+      <SiteFooterClient
+        companyName={companyName}
+        supportPhone={supportPhone}
+        supportEmail={supportEmail}
+        whatsappUrl={whatsappUrl}
+        telHref={telHref}
+      />
+      <WhatsAppBubble whatsappUrl={whatsappUrl} />
+    </>
   )
 }
