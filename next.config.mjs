@@ -2,6 +2,7 @@
 const nextConfig = {
   // Smaller production image for Docker.
   output: "standalone",
+  poweredByHeader: false,
   // Allow overriding when `.next` is owned by the Docker container user.
   distDir: process.env.NEXT_DIST_DIR || ".next",
   // Allow the app to be reached via ngrok during local PayPal testing.
@@ -24,7 +25,39 @@ const nextConfig = {
     ],
   },
   async headers() {
+    const locale = "it|de|pl|tr|uk|ru"
+    const confirmationHeaders = [
+      { key: "Referrer-Policy", value: "no-referrer" },
+      { key: "Cache-Control", value: "private, no-store" },
+    ]
     return [
+      {
+        source: "/:path*",
+        headers: [
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          {
+            key: "Referrer-Policy",
+            value: "strict-origin-when-cross-origin",
+          },
+          {
+            key: "Permissions-Policy",
+            value: "camera=(), microphone=(), geolocation=()",
+          },
+          {
+            key: "Strict-Transport-Security",
+            value: "max-age=31536000; includeSubDomains",
+          },
+        ],
+      },
+      {
+        source: "/book/confirmation/:path*",
+        headers: confirmationHeaders,
+      },
+      {
+        source: `/:locale(${locale})/book/confirmation/:path*`,
+        headers: confirmationHeaders,
+      },
       {
         source: "/marketing/:path*",
         headers: [

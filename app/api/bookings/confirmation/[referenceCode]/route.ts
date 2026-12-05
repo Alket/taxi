@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 
+import { verifyBookingConfirmationToken } from "@/lib/booking-confirmation-token"
 import { clientIpFromRequest } from "@/lib/client-ip"
 import { prisma } from "@/lib/db"
 import { VEHICLE_LABELS, DIRECTION_LABELS } from "@/lib/format"
@@ -29,15 +30,18 @@ export async function GET(request: Request, context: RouteContext) {
 
   const { referenceCode: raw } = await context.params
   const referenceCode = raw?.trim().toUpperCase()
-  const email = new URL(request.url).searchParams.get("email")?.trim().toLowerCase() ?? ""
+  const searchParams = new URL(request.url).searchParams
+  const token = searchParams.get("token")?.trim() ?? ""
+  const email = searchParams.get("email")?.trim().toLowerCase() ?? ""
 
-  if (!referenceCode || !email) {
+  if (!referenceCode || (!token && !email)) {
     return NextResponse.json({ error: "Not found." }, { status: 404 })
   }
 
   const booking = await prisma.booking.findUnique({
     where: { referenceCode },
     select: {
+      id: true,
       referenceCode: true,
       direction: true,
       pickupAddress: true,
@@ -61,7 +65,23 @@ export async function GET(request: Request, context: RouteContext) {
     },
   })
 
-  if (!booking || booking.customer.email.toLowerCase() !== email) {
+  if (!booking) {
+    return NextResponse.json({ error: "Booking not found." }, { status: 404 })
+  }
+
+  let authorized = false
+  if (token) {
+    const verified = await verifyBookingConfirmationToken(token)
+    authorized = Boolean(
+      verified &&
+        verified.bookingId === booking.id &&
+        verified.referenceCode === referenceCode,
+    )
+  } else if (email) {
+    authorized = booking.customer.email.toLowerCase() === email
+  }
+
+  if (!authorized) {
     return NextResponse.json({ error: "Booking not found." }, { status: 404 })
   }
 

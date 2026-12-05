@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
+import { signBookingConfirmationToken } from "@/lib/booking-confirmation-token"
 import { clientIpFromRequest } from "@/lib/client-ip"
 import { prisma } from "@/lib/db"
 import { takeRateLimit } from "@/lib/rate-limit"
@@ -56,6 +57,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Booking not found." }, { status: 404 })
   }
 
+  const confirmationToken = await signBookingConfirmationToken({
+    bookingId: booking.id,
+    referenceCode: booking.referenceCode,
+  })
+
   if (
     booking.paymentStatus === "deposit_paid" ||
     booking.paymentStatus === "fully_paid" ||
@@ -65,6 +71,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       bookingId: booking.id,
       referenceCode: booking.referenceCode,
+      confirmationToken,
       alreadyConfirmed: true,
     })
   }
@@ -74,6 +81,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       bookingId: booking.id,
       referenceCode: booking.referenceCode,
+      confirmationToken,
       alreadyConfirmed: true,
     })
   }
@@ -177,6 +185,7 @@ export async function POST(request: Request) {
   return NextResponse.json({
     bookingId: booking.id,
     referenceCode: booking.referenceCode,
+    confirmationToken,
     alreadyConfirmed: false,
   })
 }

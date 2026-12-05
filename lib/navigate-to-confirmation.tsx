@@ -33,17 +33,17 @@ function readClientLocale(): Locale {
  */
 export function navigateToBookingConfirmation(
   referenceCode: string,
-  email?: string | null,
+  confirmationToken?: string | null,
 ) {
   const code = referenceCode.trim().toUpperCase()
   if (!code) return
-  const emailParam = (email ?? useBookingStore.getState().customer.email ?? "").trim()
+  const tokenParam = (confirmationToken ?? "").trim()
 
   const locale = readClientLocale()
   // Keep NEXT_LOCALE so middleware doesn't force English on the confirmation URL.
   document.cookie = `NEXT_LOCALE=${encodeURIComponent(locale)}; Path=/; Max-Age=31536000; SameSite=Lax`
 
-  const qs = emailParam ? `?email=${encodeURIComponent(emailParam)}` : ""
+  const qs = tokenParam ? `?token=${encodeURIComponent(tokenParam)}` : ""
   const confirmationUrl =
     localePath(`/book/confirmation/${encodeURIComponent(code)}`, locale) + qs
 

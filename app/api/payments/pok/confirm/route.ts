@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
+import { signBookingConfirmationToken } from "@/lib/booking-confirmation-token"
 import { checkoutNonceMatches } from "@/lib/checkout-nonce"
 import { clientIpFromRequest } from "@/lib/client-ip"
 import { prisma } from "@/lib/db"
@@ -80,23 +81,31 @@ export async function POST(request: Request) {
 
   const result = await confirmPokOrder(parsed.data.orderId)
 
-  // Attach email only after nonce gate — confirmPokOrder itself never puts it in body
-  // (webhook shares that helper and must not leak PII).
+  // Attach opaque confirmation token only after nonce gate — confirmPokOrder
+  // itself never puts it in body (webhook shares that helper).
   if (result.status >= 200 && result.status < 300 && result.inviteBookingId) {
     const booking = await prisma.booking.findUnique({
       where: { id: result.inviteBookingId },
       select: {
+        id: true,
         referenceCode: true,
-        customer: { select: { email: true } },
       },
     })
+    const referenceCode =
+      (result.body.referenceCode as string | null | undefined) ??
+      booking?.referenceCode ??
+      null
+    const confirmationToken =
+      booking && referenceCode
+        ? await signBookingConfirmationToken({
+            bookingId: booking.id,
+            referenceCode,
+          })
+        : null
     const body = {
       ...result.body,
-      referenceCode:
-        (result.body.referenceCode as string | null | undefined) ??
-        booking?.referenceCode ??
-        null,
-      customerEmail: booking?.customer.email ?? null,
+      referenceCode,
+      confirmationToken,
     }
     return jsonWithTrustpilotInviteCookieIfCheckoutBound(
       request,

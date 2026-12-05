@@ -24,12 +24,15 @@ export default function PaypalReturnClient() {
 
     async function capture() {
       try {
-        const res = await apiPost<{ referenceCode: string; customerEmail?: string | null }>(
+        const res = await apiPost<{
+          referenceCode: string
+          confirmationToken?: string | null
+        }>(
           "/api/payments/paypal/capture",
           { orderId },
         )
         if (!cancelled) {
-          navigateToBookingConfirmation(res.referenceCode, res.customerEmail)
+          navigateToBookingConfirmation(res.referenceCode, res.confirmationToken)
         }
       } catch (err) {
         if (!cancelled) {

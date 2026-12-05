@@ -217,7 +217,13 @@ export async function middleware(request: NextRequest) {
 export const config = {
   matcher: [
     /*
-     * Match all pathnames except static files handled above via extension check.
+     * Always run auth middleware on admin/driver APIs even if a dynamic
+     * segment contains a dot (e.g. filename or email).
+     */
+    "/api/admin/:path*",
+    "/api/driver/:path*",
+    /*
+     * Match all other pathnames except static files handled above via extension check.
      * Keep broad so locale rewrites apply to marketing routes.
      */
     "/((?!_next/static|_next/image|favicon.ico|.*\\..*).*)",

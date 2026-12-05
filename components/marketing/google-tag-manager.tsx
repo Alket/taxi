@@ -96,11 +96,15 @@ export function GoogleTagManager({
   const staff = isStaffPath(pathname)
   const [engaged, setEngaged] = useState(false)
 
+  const isConfirmationPath = pathname.includes("/book/confirmation/")
+
   // Defer loading gtm.js until first user interaction or explicit cookie choice
   // so 295 KiB of third-party tag manager JS does not compete with mobile LCP.
+  // Exception: load immediately on booking confirmation pages so `purchase`
+  // conversions fire even if the customer closes the tab without scrolling.
   useEffect(() => {
     if (!id || staff || engaged) return
-    if (consent?.decided) {
+    if (consent?.decided || isConfirmationPath) {
       setEngaged(true)
       return
     }
@@ -119,7 +123,7 @@ export function GoogleTagManager({
         window.removeEventListener(event, trigger)
       }
     }
-  }, [id, staff, engaged, consent?.decided])
+  }, [id, staff, engaged, consent?.decided, isConfirmationPath])
 
   useEffect(() => {
     if (!id || staff || !engaged) return

@@ -90,6 +90,7 @@ type CreateIntentResponse = {
   currency: string
   bookingId: string
   referenceCode: string
+  confirmationToken: string
   publishableKey: string | null
 }
 
@@ -509,6 +510,7 @@ function StripeCheckoutForm({
   currency,
   bookingId,
   referenceCode,
+  confirmationToken,
   paymentIntentId,
   clientSecret,
   termsAccepted,
@@ -521,6 +523,7 @@ function StripeCheckoutForm({
   currency: string
   bookingId: string
   referenceCode: string
+  confirmationToken: string
   paymentIntentId: string
   clientSecret: string
   termsAccepted: boolean
@@ -558,7 +561,7 @@ function StripeCheckoutForm({
         elements,
         redirect: "if_required",
         confirmParams: {
-          return_url: `${window.location.origin}${localePath(`/book/confirmation/${referenceCode}`, locale)}?email=${encodeURIComponent(customerEmail)}`,
+          return_url: `${window.location.origin}${localePath(`/book/confirmation/${referenceCode}`, locale)}?token=${encodeURIComponent(confirmationToken)}`,
           // Name/email/phone are opted out on the Element (already collected in booking).
           // Address uses `if_required` so Stripe collects zip/country as needed — do not
           // pass a partial address here or Stripe will demand every omitted field.
@@ -586,12 +589,18 @@ function StripeCheckoutForm({
 
       const intent = result.paymentIntent
       if (intent?.status === "succeeded") {
-        await apiPost("/api/payments/confirm-deposit", {
+        const res = await apiPost<{
+          referenceCode?: string
+          confirmationToken?: string
+        }>("/api/payments/confirm-deposit", {
           bookingId,
           paymentIntentId: intent.id || paymentIntentId,
           paymentIntentClientSecret: clientSecret,
         })
-        navigateToBookingConfirmation(referenceCode, customerEmail)
+        navigateToBookingConfirmation(
+          res.referenceCode || referenceCode,
+          res.confirmationToken || confirmationToken,
+        )
         return
       }
 
@@ -1115,12 +1124,15 @@ export function PaymentStep() {
     setPokConfirming(true)
     setPokError(null)
     try {
-      const res = await apiPost<{ referenceCode: string }>(
+      const res = await apiPost<{
+        referenceCode: string
+        confirmationToken?: string | null
+      }>(
         "/api/payments/pok/confirm",
         { orderId: pokOrder.orderId },
       )
       clearPokOrderId()
-      navigateToBookingConfirmation(res.referenceCode, store.customer.email)
+      navigateToBookingConfirmation(res.referenceCode, res.confirmationToken)
     } catch (err) {
       setPokConfirming(false)
       setPokError(
@@ -1144,11 +1156,14 @@ export function PaymentStep() {
     setCashError(null)
     setTermsInvalid(false)
     try {
-      const res = await apiPost<{ referenceCode: string }>(
+      const res = await apiPost<{
+        referenceCode: string
+        confirmationToken?: string | null
+      }>(
         "/api/payments/cash-on-arrival",
         { bookingId: store.createdBookingId, email: store.customer.email },
       )
-      navigateToBookingConfirmation(res.referenceCode, store.customer.email)
+      navigateToBookingConfirmation(res.referenceCode, res.confirmationToken)
     } catch (err) {
       const error = err as Error & { code?: string }
       if (error.code === "METHOD_DISABLED") {
@@ -1383,6 +1398,7 @@ export function PaymentStep() {
                 currency={currency}
                 bookingId={intent.bookingId}
                 referenceCode={intent.referenceCode}
+                confirmationToken={intent.confirmationToken}
                 paymentIntentId={intent.paymentIntentId}
                 clientSecret={intent.clientSecret}
                 termsAccepted={termsAccepted && !switchingIntent}

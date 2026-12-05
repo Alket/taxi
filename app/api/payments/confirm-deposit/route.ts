@@ -2,6 +2,7 @@ import { timingSafeEqual } from "crypto"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
+import { signBookingConfirmationToken } from "@/lib/booking-confirmation-token"
 import { clientIpFromRequest } from "@/lib/client-ip"
 import { prisma } from "@/lib/db"
 import { takeRateLimit } from "@/lib/rate-limit"
@@ -123,9 +124,15 @@ export async function POST(request: Request) {
       gatewayAmount,
     })
 
+    const confirmationToken = await signBookingConfirmationToken({
+      bookingId: booking.id,
+      referenceCode: booking.referenceCode,
+    })
+
     return NextResponse.json({
       ok: true,
       referenceCode: booking.referenceCode,
+      confirmationToken,
     })
   } catch (error) {
     return NextResponse.json(

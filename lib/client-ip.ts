@@ -10,17 +10,17 @@
  *
  * Production behind a reverse proxy should set TRUST_PROXY=1.
  */
-export function clientIpFromRequest(request: Request): string {
+export function clientIpFromHeaders(headerStore: Pick<Headers, "get">): string {
   const trustProxy =
     process.env.TRUST_PROXY === "1" ||
     process.env.TRUST_PROXY === "true" ||
     process.env.TRUST_PROXY === "yes"
 
   if (trustProxy) {
-    const realIp = request.headers.get("x-real-ip")?.trim()
+    const realIp = headerStore.get("x-real-ip")?.trim()
     if (realIp) return realIp.slice(0, 64)
 
-    const forwarded = request.headers.get("x-forwarded-for")
+    const forwarded = headerStore.get("x-forwarded-for")
     if (forwarded) {
       const parts = forwarded
         .split(",")
@@ -39,4 +39,8 @@ export function clientIpFromRequest(request: Request): string {
   }
 
   return "direct"
+}
+
+export function clientIpFromRequest(request: Request): string {
+  return clientIpFromHeaders(request.headers)
 }

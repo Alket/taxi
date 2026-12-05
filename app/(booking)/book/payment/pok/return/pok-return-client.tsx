@@ -27,13 +27,16 @@ export default function PokReturnClient() {
 
     async function confirm() {
       try {
-        const res = await apiPost<{ referenceCode: string; customerEmail?: string | null }>(
+        const res = await apiPost<{
+          referenceCode: string
+          confirmationToken?: string | null
+        }>(
           "/api/payments/pok/confirm",
           { orderId },
         )
         if (!cancelled) {
           clearPokOrderId()
-          navigateToBookingConfirmation(res.referenceCode, res.customerEmail)
+          navigateToBookingConfirmation(res.referenceCode, res.confirmationToken)
         }
       } catch (err) {
         if (!cancelled) {

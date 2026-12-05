@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
+import { signBookingConfirmationToken } from "@/lib/booking-confirmation-token"
 import { clientIpFromRequest } from "@/lib/client-ip"
 import { prisma } from "@/lib/db"
 import { takeRateLimit } from "@/lib/rate-limit"
@@ -122,6 +123,10 @@ export async function POST(request: Request) {
     }
 
     const stripeConfig = await getStripeConfig()
+    const confirmationToken = await signBookingConfirmationToken({
+      bookingId: booking.id,
+      referenceCode: booking.referenceCode,
+    })
 
     return NextResponse.json({
       clientSecret: paymentIntent.client_secret,
@@ -133,6 +138,7 @@ export async function POST(request: Request) {
       currency: booking.currency,
       bookingId: booking.id,
       referenceCode: booking.referenceCode,
+      confirmationToken,
       publishableKey: stripeConfig.publishableKey || null,
     })
   } catch (error) {

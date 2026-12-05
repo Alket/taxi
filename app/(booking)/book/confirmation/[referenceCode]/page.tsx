@@ -1,5 +1,7 @@
 import type { Metadata } from "next"
+import { headers } from "next/headers"
 import Link from "next/link"
+import { redirect } from "next/navigation"
 import {
   AlertCircleIcon,
   BellIcon,
@@ -10,14 +12,21 @@ import {
   ShieldAlertIcon,
 } from "lucide-react"
 
+import { BookingPurchaseTracker } from "@/components/booking/booking-purchase-tracker"
 import { CopyableReference } from "@/components/booking/copyable-reference"
 import { Separator } from "@/components/ui/separator"
+import {
+  signBookingConfirmationToken,
+  verifyBookingConfirmationToken,
+} from "@/lib/booking-confirmation-token"
+import { clientIpFromHeaders } from "@/lib/client-ip"
 import { prisma } from "@/lib/db"
 import { formatDateTime, formatMoney, VEHICLE_LABELS } from "@/lib/format"
 import { getRequestLocale } from "@/lib/i18n/get-locale"
 import { type Locale, localePath } from "@/lib/i18n/locales"
 import { t } from "@/lib/i18n/t"
 import { shouldRevealPickupPin } from "@/lib/pickup-pin"
+import { takeRateLimit } from "@/lib/rate-limit"
 import type { Direction, VehicleType } from "@/lib/types"
 
 export const metadata: Metadata = {
@@ -26,7 +35,7 @@ export const metadata: Metadata = {
 
 type PageProps = {
   params: Promise<{ referenceCode: string }>
-  searchParams: Promise<{ email?: string }>
+  searchParams: Promise<{ token?: string; email?: string }>
 }
 
 type ConfirmationLeg = {
@@ -100,13 +109,32 @@ function sumMoney(
   }
 }
 
+type ConfirmationLookupResult =
+  | { kind: "ok"; booking: ConfirmationView }
+  | { kind: "redirect"; token: string }
+  | { kind: "not_found" }
+
 async function loadConfirmation(
   referenceCode: string,
-  email: string,
-): Promise<ConfirmationView | null> {
+  token: string,
+  legacyEmail: string,
+): Promise<ConfirmationLookupResult> {
+  if (!token && !legacyEmail) return { kind: "not_found" }
+
+  if (!token && legacyEmail) {
+    const ip = clientIpFromHeaders(await headers())
+    const limited = takeRateLimit(
+      `public-booking-confirm-page:${ip}`,
+      40,
+      15 * 60 * 1000,
+    )
+    if (!limited.ok) return { kind: "not_found" }
+  }
+
   const booking = await prisma.booking.findUnique({
     where: { referenceCode },
     select: {
+      id: true,
       ...confirmationLegSelect,
       customerId: true,
       roundTripId: true,
@@ -114,8 +142,29 @@ async function loadConfirmation(
     },
   })
 
-  if (!booking) return null
-  if (!email || booking.customer.email.toLowerCase() !== email) return null
+  if (!booking) return { kind: "not_found" }
+
+  if (token) {
+    const verified = await verifyBookingConfirmationToken(token)
+    if (
+      !verified ||
+      verified.bookingId !== booking.id ||
+      verified.referenceCode !== referenceCode
+    ) {
+      return { kind: "not_found" }
+    }
+  } else {
+    // Legacy ?email= bookmark: verify server-side and immediately redirect to
+    // an opaque ?token= URL before rendering HTML so GTM/GA4/Ads never see PII.
+    if (booking.customer.email.toLowerCase() !== legacyEmail) {
+      return { kind: "not_found" }
+    }
+    const freshToken = await signBookingConfirmationToken({
+      bookingId: booking.id,
+      referenceCode: booking.referenceCode,
+    })
+    return { kind: "redirect", token: freshToken }
+  }
 
   const siblings = booking.roundTripId
     ? await prisma.booking.findMany({
@@ -154,24 +203,27 @@ async function loadConfirmation(
   }))
 
   return {
-    referenceCode: booking.referenceCode,
-    pickupPin: shouldRevealPickupPin(booking) ? booking.pickupPin : null,
-    direction: booking.direction as Direction,
-    pickupAddress: booking.pickupAddress,
-    dropoffAddress: booking.dropoffAddress,
-    pickupDateTime: booking.pickupDateTime.toISOString(),
-    flightNumber: booking.flightNumber?.trim() || null,
-    vehicleType: booking.vehicleType as VehicleType,
-    passengerCount: booking.passengerCount,
-    luggageCount: booking.luggageCount,
-    meetAndGreet: booking.meetAndGreet,
-    isRoundTrip: legs.length > 1,
-    legs,
-    currency: booking.currency,
-    ...money,
-    paymentStatus: booking.paymentStatus,
-    paymentSucceeded,
-    cashOnArrival,
+    kind: "ok",
+    booking: {
+      referenceCode: booking.referenceCode,
+      pickupPin: shouldRevealPickupPin(booking) ? booking.pickupPin : null,
+      direction: booking.direction as Direction,
+      pickupAddress: booking.pickupAddress,
+      dropoffAddress: booking.dropoffAddress,
+      pickupDateTime: booking.pickupDateTime.toISOString(),
+      flightNumber: booking.flightNumber?.trim() || null,
+      vehicleType: booking.vehicleType as VehicleType,
+      passengerCount: booking.passengerCount,
+      luggageCount: booking.luggageCount,
+      meetAndGreet: booking.meetAndGreet,
+      isRoundTrip: legs.length > 1,
+      legs,
+      currency: booking.currency,
+      ...money,
+      paymentStatus: booking.paymentStatus,
+      paymentSucceeded,
+      cashOnArrival,
+    },
   }
 }
 
@@ -561,12 +613,21 @@ export default async function Page({ params, searchParams }: PageProps) {
   const locale = await getRequestLocale()
   const { referenceCode: raw } = await params
   const referenceCode = raw?.trim().toUpperCase() || ""
+  const resolvedSearch = await searchParams
+  const token = (resolvedSearch.token ?? "").trim()
+  const legacyEmail = (resolvedSearch.email ?? "").trim().toLowerCase()
 
-  const booking = referenceCode
-    ? await loadConfirmation(referenceCode, ((await searchParams).email ?? "").trim().toLowerCase())
-    : null
+  const lookup: ConfirmationLookupResult = referenceCode
+    ? await loadConfirmation(referenceCode, token, legacyEmail)
+    : { kind: "not_found" }
 
-  if (!booking) {
+  if (lookup.kind === "redirect") {
+    redirect(
+      `${localePath(`/book/confirmation/${encodeURIComponent(referenceCode)}`, locale)}?token=${encodeURIComponent(lookup.token)}`,
+    )
+  }
+
+  if (lookup.kind === "not_found") {
     return (
       <NotFoundState
         referenceCode={referenceCode || "—"}
@@ -575,12 +636,22 @@ export default async function Page({ params, searchParams }: PageProps) {
     )
   }
 
+  const { booking } = lookup
+
   if (!booking.paymentSucceeded && !booking.cashOnArrival) {
     return <PendingPaymentState booking={booking} locale={locale} />
   }
 
   return (
     <div className="mx-auto flex w-full max-w-lg animate-in fade-in-0 slide-in-from-bottom-2 flex-col gap-6 px-4 py-12 duration-500 md:max-w-xl md:px-6">
+      <BookingPurchaseTracker
+        transactionId={booking.referenceCode}
+        value={booking.totalPrice}
+        currency={booking.currency}
+        paymentMethod={booking.cashOnArrival ? "cash" : "online"}
+        isRoundTrip={booking.isRoundTrip}
+        vehicleType={booking.vehicleType}
+      />
       <div className="flex flex-col items-center gap-4 text-center">
         <div className="flex size-16 items-center justify-center rounded-full bg-emerald-500/10 text-brand-accent ring-8 ring-emerald-500/5 sm:size-20">
           <CheckCircle2Icon className="size-9 sm:size-11" strokeWidth={2.2} />

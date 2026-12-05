@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { z } from "zod"
 
+import { signBookingConfirmationToken } from "@/lib/booking-confirmation-token"
 import {
   checkoutNonceMatches,
 } from "@/lib/checkout-nonce"
@@ -83,10 +84,17 @@ export async function POST(request: Request) {
     },
   })
 
+  const confirmationToken = booking
+    ? await signBookingConfirmationToken({
+        bookingId: booking.id,
+        referenceCode: booking.referenceCode,
+      })
+    : null
+
   const successBody = (extra: Record<string, unknown>) => ({
     ok: true as const,
     referenceCode: booking?.referenceCode ?? null,
-    customerEmail: booking?.customer?.email ?? null,
+    confirmationToken,
     ...extra,
   })
 
