@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { headers } from "next/headers"
+import { cookies, headers } from "next/headers"
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import {
@@ -16,6 +16,7 @@ import { BookingPurchaseTracker } from "@/components/booking/booking-purchase-tr
 import { CopyableReference } from "@/components/booking/copyable-reference"
 import { Separator } from "@/components/ui/separator"
 import {
+  BOOKING_CONFIRMATION_COOKIE,
   signBookingConfirmationToken,
   verifyBookingConfirmationToken,
 } from "@/lib/booking-confirmation-token"
@@ -614,7 +615,9 @@ export default async function Page({ params, searchParams }: PageProps) {
   const { referenceCode: raw } = await params
   const referenceCode = raw?.trim().toUpperCase() || ""
   const resolvedSearch = await searchParams
-  const token = (resolvedSearch.token ?? "").trim()
+  const cookieToken =
+    (await cookies()).get(BOOKING_CONFIRMATION_COOKIE)?.value?.trim() ?? ""
+  const token = (resolvedSearch.token ?? "").trim() || cookieToken
   const legacyEmail = (resolvedSearch.email ?? "").trim().toLowerCase()
 
   const lookup: ConfirmationLookupResult = referenceCode

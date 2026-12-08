@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation"
 
+import { trackGaEvent } from "@/components/marketing/google-tag-manager"
 import { trackConversionEvent } from "@/lib/attribution-client"
 import { stripLocalePrefix } from "@/lib/i18n/locales"
 import { useT } from "@/lib/i18n/use-locale"
@@ -56,13 +57,10 @@ export function WhatsAppBubble({
       path: pathname,
       location: "floating_bubble",
     })
-    if (typeof window !== "undefined" && Array.isArray(window.dataLayer)) {
-      window.dataLayer.push({
-        event: "click_whatsapp",
-        whatsapp_location: "floating_bubble",
-        page_path: pathname,
-      })
-    }
+    trackGaEvent("whatsapp_click", {
+      location: "floating_bubble",
+      page_path: pathname,
+    })
   }
 
   return (

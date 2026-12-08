@@ -2,6 +2,8 @@
 
 import { useEffect } from "react"
 
+import { trackGaEvent } from "@/components/marketing/google-tag-manager"
+
 type BookingPurchaseTrackerProps = {
   transactionId: string
   value: number
@@ -63,6 +65,15 @@ export function BookingPurchaseTracker({
           },
         ],
       },
+    })
+
+    trackGaEvent("booking_submitted", {
+      transaction_id: code,
+      value: roundedValue,
+      currency: normalizedCurrency,
+      payment_type: paymentMethod,
+      vehicle_type: vehicleType,
+      is_round_trip: isRoundTrip,
     })
   }, [transactionId, value, currency, paymentMethod, isRoundTrip, vehicleType])
 

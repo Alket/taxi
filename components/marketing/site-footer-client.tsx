@@ -3,6 +3,7 @@
 import Image from "next/image"
 import Link from "next/link"
 
+import { trackGaEvent } from "@/components/marketing/google-tag-manager"
 import { HashLink } from "@/components/marketing/hash-link"
 import { MarketingContainer } from "@/components/marketing/marketing-container"
 import { openCookiePreferences } from "@/lib/cookie-consent"
@@ -208,7 +209,11 @@ export function SiteFooterClient({
               </span>
 
               {supportPhone ? (
-                <a href={`tel:${telHref}`} className={contactLinkClass}>
+                <a
+                  href={`tel:${telHref}`}
+                  onClick={() => trackGaEvent("phone_click", { location: "footer" })}
+                  className={contactLinkClass}
+                >
                   <PhoneIcon />
                   <span>{supportPhone}</span>
                 </a>
@@ -227,11 +232,12 @@ export function SiteFooterClient({
               {whatsappUrl ? (
                 <a
                   href={whatsappUrl}
-                  onClick={() =>
+                  onClick={() => {
                     trackConversionEvent("whatsapp_click", {
                       location: "footer_cta",
                     })
-                  }
+                    trackGaEvent("whatsapp_click", { location: "footer_cta" })
+                  }}
                   className={cn(
                     "mt-2 inline-flex w-fit items-center gap-2 rounded-full bg-brand-accent px-5 py-2.5 text-[13.5px] font-bold text-white shadow-sm",
                     "transition-all duration-200",
@@ -285,6 +291,7 @@ export function SiteFooterClient({
             {whatsappUrl ? (
               <a
                 href={whatsappUrl}
+                onClick={() => trackGaEvent("whatsapp_click", { location: "footer_social" })}
                 className={socialIconClass}
                 aria-label={tr("footer.whatsappAria")}
                 target="_blank"

@@ -27,6 +27,7 @@ import {
   XIcon,
 } from "lucide-react"
 
+import { trackGaEvent } from "@/components/marketing/google-tag-manager"
 import { apiPatch, fetcher } from "@/lib/api"
 import {
   BOOKING_STATUS_LABELS,
@@ -107,6 +108,9 @@ function NeedHelpCard({
           <li>
             <a
               href={whatsappUrl}
+              onClick={() =>
+                trackGaEvent("whatsapp_click", { location: "my_booking_support" })
+              }
               target="_blank"
               rel="noreferrer"
               className="group flex items-center gap-3.5 rounded-2xl border border-border/80 bg-brand-page/60 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-accent/40 hover:bg-brand-accent/[0.06] hover:shadow-xs active:scale-[0.98]"
@@ -130,6 +134,9 @@ function NeedHelpCard({
           <li>
             <a
               href={`tel:${telHref}`}
+              onClick={() =>
+                trackGaEvent("phone_click", { location: "my_booking_support" })
+              }
               className="group flex items-center gap-3.5 rounded-2xl border border-border/80 bg-brand-page/60 p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-accent/40 hover:bg-brand-accent/[0.06] hover:shadow-xs active:scale-[0.98]"
             >
               <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-accent/15 text-brand-accent shadow-2xs transition-transform group-hover:scale-105">
@@ -636,6 +643,9 @@ function BookingManagePanel({
                 {booking.driver.whatsappUrl && (
                   <a
                     href={booking.driver.whatsappUrl}
+                    onClick={() =>
+                      trackGaEvent("whatsapp_click", { location: "my_booking_driver" })
+                    }
                     target="_blank"
                     rel="noreferrer"
                     className="mt-4 inline-flex h-10 w-full items-center justify-center gap-2 rounded-full bg-[#25D366] px-4 text-xs font-extrabold text-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#20ba59] active:scale-[0.98] sm:w-auto"

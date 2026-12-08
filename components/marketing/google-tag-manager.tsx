@@ -9,6 +9,7 @@ import {
   getCookieConsentSnapshot,
   type CookieConsentState,
 } from "@/lib/cookie-consent"
+import { stripLocalePrefix } from "@/lib/i18n/locales"
 
 const GTM_ID_RE = /^GTM-[A-Z0-9]+$/i
 
@@ -38,7 +39,7 @@ function subscribeConsent(onStoreChange: () => void) {
 }
 
 function isStaffPath(pathname: string) {
-  const path = pathname.split("?")[0] || "/"
+  const path = stripLocalePrefix(pathname.split("?")[0] || "/")
   return (
     path === "/admin" ||
     path.startsWith("/admin/") ||
@@ -74,6 +75,25 @@ export function applyGoogleConsentUpdate(
   })
 }
 
+/** Send a GA4 event via gtag (respects Consent Mode v2; no-op on /admin & /driver). */
+export function trackGaEvent(
+  eventName: string,
+  params?: Record<string, string | number | boolean | undefined>,
+) {
+  if (typeof window === "undefined") return
+  if (isStaffPath(window.location.pathname)) return
+  ensureGtag()
+  if (params) {
+    const clean: Record<string, string | number | boolean> = {}
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined) clean[key] = value
+    }
+    window.gtag?.("event", eventName, clean)
+  } else {
+    window.gtag?.("event", eventName)
+  }
+}
+
 /**
  * Google Tag Manager + Consent Mode v2.
  * - Script always loads on public pages when a container ID is set (so Google
@@ -94,41 +114,13 @@ export function GoogleTagManager({
     () => null,
   )
   const staff = isStaffPath(pathname)
-  const [engaged, setEngaged] = useState(false)
-
-  const isConfirmationPath = pathname.includes("/book/confirmation/")
-
-  // Defer loading gtm.js until first user interaction or explicit cookie choice
-  // so 295 KiB of third-party tag manager JS does not compete with mobile LCP.
-  // Exception: load immediately on booking confirmation pages so `purchase`
-  // conversions fire even if the customer closes the tab without scrolling.
-  useEffect(() => {
-    if (!id || staff || engaged) return
-    if (consent?.decided || isConfirmationPath) {
-      setEngaged(true)
-      return
-    }
-    const trigger = () => setEngaged(true)
-    const events: (keyof WindowEventMap)[] = [
-      "pointerdown",
-      "scroll",
-      "keydown",
-      "touchstart",
-    ]
-    for (const event of events) {
-      window.addEventListener(event, trigger, { once: true, passive: true })
-    }
-    return () => {
-      for (const event of events) {
-        window.removeEventListener(event, trigger)
-      }
-    }
-  }, [id, staff, engaged, consent?.decided, isConfirmationPath])
+  const [bootstrapped, setBootstrapped] = useState(false)
 
   useEffect(() => {
-    if (!id || staff || !engaged) return
+    if (!id || staff || !bootstrapped) return
+    if (!consent?.decided) return
     applyGoogleConsentUpdate(consent)
-  }, [consent, id, staff, engaged])
+  }, [consent, id, staff, bootstrapped])
 
   if (!id || staff) return null
 
@@ -148,6 +140,19 @@ export function GoogleTagManager({
       wait_for_update: 500
     });
     gtag('set', 'ads_data_redaction', true);
+    try {
+      var u = new URL(window.location.href);
+      var redacted = false;
+      ['token', 'email', 'payment_intent_client_secret'].forEach(function(k) {
+        if (u.searchParams.has(k)) {
+          u.searchParams.delete(k);
+          redacted = true;
+        }
+      });
+      if (redacted) {
+        gtag('set', { page_location: u.toString() });
+      }
+    } catch (e) {}
     (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
     new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
     j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
@@ -157,15 +162,13 @@ export function GoogleTagManager({
 
   return (
     <>
-      {engaged ? (
-        <Script
-          id="google-tag-manager"
-          strategy="afterInteractive"
-          onReady={() => applyGoogleConsentUpdate(getCookieConsentSnapshot())}
-        >
-          {bootstrap}
-        </Script>
-      ) : null}
+      <Script
+        id="google-tag-manager"
+        strategy="afterInteractive"
+        onReady={() => setBootstrapped(true)}
+      >
+        {bootstrap}
+      </Script>
       <noscript>
         <iframe
           src={`https://www.googletagmanager.com/ns.html?id=${id}`}

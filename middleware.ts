@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 
+import {
+  BOOKING_CONFIRMATION_COOKIE,
+  BOOKING_CONFIRMATION_TOKEN_TTL_SEC,
+  verifyBookingConfirmationToken,
+} from "@/lib/booking-confirmation-token"
 import { SESSION_COOKIE, isValidSessionToken } from "@/lib/session"
 import {
   DRIVER_SESSION_COOKIE,
@@ -43,6 +48,62 @@ function requestWithLocaleHeader(
   return requestHeaders
 }
 
+function isReservedInternalSegment(segment: string | undefined): boolean {
+  return (
+    segment === "api" ||
+    segment === "admin" ||
+    segment === "driver" ||
+    segment === "_next" ||
+    segment === "uploads"
+  )
+}
+
+function isHttpsRequest(request: NextRequest): boolean {
+  const proto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim()
+  return proto === "https" || request.nextUrl.protocol === "https:"
+}
+
+const CONFIRMATION_PATH_RE =
+  /^(?:\/(?:it|de|pl|tr|uk|ru|en))?\/book\/confirmation\/([^/]+)\/?$/i
+
+/**
+ * Exchange ?token=<JWT> on booking confirmation URLs into an HttpOnly cookie
+ * before rendering HTML so the 30-day bearer token never enters GA4/GTM URLs.
+ */
+async function exchangeConfirmationTokenToCookie(
+  request: NextRequest,
+): Promise<NextResponse | null> {
+  const match = request.nextUrl.pathname.match(CONFIRMATION_PATH_RE)
+  if (!match) return null
+
+  const rawToken = request.nextUrl.searchParams.get("token")?.trim()
+  if (!rawToken) return null
+
+  let refFromPath: string
+  try {
+    refFromPath = decodeURIComponent(match[1]).trim().toUpperCase()
+  } catch {
+    return null
+  }
+
+  const verified = await verifyBookingConfirmationToken(rawToken)
+  if (!verified || verified.referenceCode !== refFromPath) {
+    return null
+  }
+
+  const cleanUrl = request.nextUrl.clone()
+  cleanUrl.searchParams.delete("token")
+  const response = NextResponse.redirect(cleanUrl, 302)
+  response.cookies.set(BOOKING_CONFIRMATION_COOKIE, rawToken, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: isHttpsRequest(request),
+    path: "/",
+    maxAge: BOOKING_CONFIRMATION_TOKEN_TTL_SEC,
+  })
+  return response
+}
+
 function applyPublicLocale(request: NextRequest): NextResponse | null {
   const pathname = request.nextUrl.pathname
 
@@ -74,6 +135,11 @@ function applyPublicLocale(request: NextRequest): NextResponse | null {
 
   // /it/... → rewrite to unprefixed path with locale header/cookie.
   if (first && isPrefixedLocale(first)) {
+    // Never rewrite locale-prefixed URLs onto internal/staff routes
+    // (would otherwise bypass the admin/driver auth checks below).
+    if (isReservedInternalSegment(segments[1])) {
+      return new NextResponse(null, { status: 404 })
+    }
     const locale = first
     const rest = segments.slice(1).join("/")
     const url = request.nextUrl.clone()
@@ -143,6 +209,9 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/"
     return NextResponse.redirect(url, 308)
   }
+
+  const confirmTokenRedirect = await exchangeConfirmationTokenToCookie(request)
+  if (confirmTokenRedirect) return confirmTokenRedirect
 
   // ── Public locale handling (marketing + booking chrome) ────────
   const localeResponse = applyPublicLocale(request)

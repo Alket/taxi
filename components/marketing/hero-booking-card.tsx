@@ -53,6 +53,7 @@ import {
 } from "@/lib/pickup-lead-time"
 import { autoSelectVehiclePatch } from "@/lib/vehicles"
 import { usePartyCapacityLimits } from "@/hooks/use-party-capacity-limits"
+import { trackGaEvent } from "@/components/marketing/google-tag-manager"
 import { trackConversionEvent } from "@/lib/attribution-client"
 import { localePath } from "@/lib/i18n/locales"
 import { useLocale, useT } from "@/lib/i18n/use-locale"
@@ -664,6 +665,12 @@ export function HeroBookingCard() {
       })
       setStep(1)
       trackConversionEvent("quote_started", { location: "hero" })
+      trackGaEvent("quote_started", {
+        location: "hero",
+        direction: latest.direction ?? undefined,
+        is_round_trip: latest.isRoundTrip,
+        passenger_count: latest.passengerCount,
+      })
       // One branded cover through the handoff; skip /book layout preloader.
       markMarketingPreloaderHandoff()
       // Clear sheet/Base UI body locks before route change — otherwise /book

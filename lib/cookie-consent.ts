@@ -129,9 +129,10 @@ export function writeCookieConsent(
     const payload = JSON.stringify(state)
     safeLocalStorageSet(COOKIE_CONSENT_KEY, payload)
     const maxAge = 60 * 60 * 24 * 365
+    const secure = window.location.protocol === "https:" ? "; Secure" : ""
     document.cookie = `${COOKIE_CONSENT_KEY}=${encodeURIComponent(
       payload,
-    )}; Path=/; Max-Age=${maxAge}; SameSite=Lax`
+    )}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`
     invalidateConsentCache()
     cachedRaw = payload
     cachedSnapshot = state
@@ -151,8 +152,9 @@ export function clearCookieConsent() {
   } catch {
     // ignore
   }
-  document.cookie = `${COOKIE_CONSENT_KEY}=; Path=/; Max-Age=0; SameSite=Lax`
-  document.cookie = `cookie_consent_v1=; Path=/; Max-Age=0; SameSite=Lax`
+  const secure = window.location.protocol === "https:" ? "; Secure" : ""
+  document.cookie = `${COOKIE_CONSENT_KEY}=; Path=/; Max-Age=0; SameSite=Lax${secure}`
+  document.cookie = `cookie_consent_v1=; Path=/; Max-Age=0; SameSite=Lax${secure}`
   invalidateConsentCache()
   window.dispatchEvent(new CustomEvent(COOKIE_CONSENT_EVENT, { detail: null }))
 }
