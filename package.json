@@ -11,6 +11,7 @@
     "db:seed": "prisma db seed",
     "pricing:sync": "tsx scripts/sync-pricing-to-cms.ts",
     "pricing:placeholders": "tsx scripts/convert-prices-to-placeholders.ts",
+    "pricing:placeholders:blog": "tsx scripts/convert-blog-prices-to-placeholders.ts",
     "test:i18n": "tsx scripts/smoke-i18n.ts",
     "test:i18n-pack": "tsx scripts/qa-i18n-pack.ts",
     "test:destination-sheet": "tsx scripts/qa-destination-sheet-scroll.ts",

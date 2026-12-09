@@ -207,12 +207,13 @@ export async function loadLiveZonePriceSnapshots(): Promise<
 }
 
 const PLACEHOLDER_RE =
-  /\{\{\s*(price|priceFrom|sedanPrice|minivanPrice)(?:\s*:\s*([a-zA-Z0-9_-]+))?\s*\}\}/gi
+  /\{\{\s*(price|priceFrom|sedanPrice|minivanPrice|priceRange)(?:\s*:\s*([a-zA-Z0-9_,-]+))?\s*\}\}/gi
 
 /**
  * Replace live price placeholders in text:
  * - Current page's zone: `{{price}}`, `{{priceFrom}}`, `{{sedanPrice}}`, `{{minivanPrice}}`
  * - Any specific zone (great for blog posts): `{{price:durres}}`, `{{sedanPrice:sarande}}`, `{{minivanPrice:tirana}}`
+ * - Sorted min–max range across 2+ zones: `{{priceRange:sarande,ksamil}}`
  *
  * Leaves unknown zone tokens untouched instead of emitting blank/undefined.
  */
@@ -228,12 +229,31 @@ export function interpolatePricePlaceholders(
   return text.replace(
     PLACEHOLDER_RE,
     (fullMatch, rawKind: string, rawZone?: string) => {
+      const kind = rawKind.toLowerCase()
+
+      if (kind === "pricerange") {
+        if (!rawZone) return fullMatch
+        const zoneSlugs = rawZone
+          .split(",")
+          .map((s) => foldSlug(s))
+          .filter(Boolean)
+        const matched = zoneSlugs
+          .map((s) => snapshots.get(s))
+          .filter((s): s is ZonePriceSnapshot => Boolean(s))
+        if (matched.length === 0) return fullMatch
+        matched.sort((a, b) => a.priceAmount - b.priceAmount)
+        const low = matched[0]
+        const high = matched[matched.length - 1]
+        return low.priceAmount === high.priceAmount
+          ? low.price
+          : `${low.price}–${high.price}`
+      }
+
       const lookupKey = rawZone ? foldSlug(rawZone) : defaultSlug
       if (!lookupKey) return fullMatch
       const snap = snapshots.get(lookupKey)
       if (!snap) return fullMatch
 
-      const kind = rawKind.toLowerCase()
       if (kind === "sedanprice") return snap.sedanPrice ?? snap.price
       if (kind === "minivanprice") return snap.minivanPrice ?? snap.price
       return snap.price
