@@ -4,6 +4,7 @@ import { z } from "zod"
 import { requireAdmin, requireCanDelete } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { serializeZone } from "@/lib/pricing-admin"
+import { syncZonePricesToCms } from "@/lib/pricing-cms-sync"
 
 const updateZoneSchema = z
   .object({
@@ -44,6 +45,9 @@ export async function PATCH(request: Request, context: RouteContext) {
         id: true,
         name: true,
       },
+    })
+    await syncZonePricesToCms(zone.id).catch((err) => {
+      console.warn("[pricing-sync] failed after zone update:", err)
     })
     return NextResponse.json({ zone: serializeZone(zone) })
   } catch {

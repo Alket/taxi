@@ -3,6 +3,7 @@ import { NextResponse } from "next/server"
 import { requireAdmin } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { invalidateIndexNowKeyCache } from "@/lib/indexnow"
+import { syncAllZonePricesToCms } from "@/lib/pricing-cms-sync"
 import {
   clampNumber,
   getSettings,
@@ -515,6 +516,15 @@ export async function PATCH(request: Request) {
 
     if (typeof body.cashOnArrivalEnabled === "boolean") {
       revalidateAllLocales("/cancellation-policy")
+    }
+
+    if (
+      typeof body.sedanEnabled === "boolean" ||
+      typeof body.minivanEnabled === "boolean"
+    ) {
+      await syncAllZonePricesToCms().catch((err) => {
+        console.warn("[pricing-sync] failed after vehicle toggle:", err)
+      })
     }
 
     return NextResponse.json({ settings: serializeSettings(updated) })

@@ -4,6 +4,7 @@ import { z } from "zod"
 import { requireAdmin, requireCanDelete, requireStaffSession } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { serializePricingRule } from "@/lib/pricing-admin"
+import { syncZonePricesToCms } from "@/lib/pricing-cms-sync"
 import { vehicleTypeSchema } from "@/lib/vehicles"
 
 const positiveMoney = z.coerce.number().positive()
@@ -70,8 +71,13 @@ export async function POST(request: Request) {
     },
   })
 
+  const sync = await syncZonePricesToCms(rule.zoneId).catch((err) => {
+    console.warn("[pricing-sync] failed after rule create:", err)
+    return null
+  })
+
   return NextResponse.json(
-    { rule: serializePricingRule(rule) },
+    { rule: serializePricingRule(rule), sync },
     { status: 201 },
   )
 }
@@ -109,7 +115,12 @@ export async function PATCH(request: Request) {
     },
   })
 
-  return NextResponse.json({ rule: serializePricingRule(rule) })
+  const sync = await syncZonePricesToCms(rule.zoneId).catch((err) => {
+    console.warn("[pricing-sync] failed after rule update:", err)
+    return null
+  })
+
+  return NextResponse.json({ rule: serializePricingRule(rule), sync })
 }
 
 export async function DELETE(request: Request) {
@@ -128,6 +139,10 @@ export async function DELETE(request: Request) {
   }
 
   await prisma.pricingRule.delete({ where: { id } })
-  return NextResponse.json({ ok: true })
+  const sync = await syncZonePricesToCms(existing.zoneId).catch((err) => {
+    console.warn("[pricing-sync] failed after rule delete:", err)
+    return null
+  })
+  return NextResponse.json({ ok: true, sync })
 }
 

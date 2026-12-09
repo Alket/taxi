@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/db"
+import { loadLiveZonePricesBySlug } from "@/lib/pricing-cms-sync"
 import { DESTINATIONS, type Destination, slugifyDestinationId } from "@/lib/destinations"
 import { BLOG_POSTS } from "@/lib/blog/posts"
 import {
@@ -1652,11 +1653,17 @@ export async function resolveDestinationCards(
   }
 
   const cards = selected.map((item) => item.card)
-  const byUrl = await mediaMetaByUrls(cards.map((card) => card.image))
+  const [byUrl, livePricesBySlug] = await Promise.all([
+    mediaMetaByUrls(cards.map((card) => card.image)),
+    loadLiveZonePricesBySlug(),
+  ])
   return cards.map((card) => {
     const meta = byUrl.get(card.image)
+    const livePrice =
+      livePricesBySlug.get(card.id) ?? livePricesBySlug.get(card.slug)
     return {
       ...card,
+      ...(livePrice ? { priceFrom: livePrice.formatted } : {}),
       imageAlt: resolveMediaAlt(meta, card.name),
     }
   })

@@ -212,7 +212,11 @@ export default async function DestinationPage({ params }: PageProps) {
     destination.image ||
     "/marketing/logo.svg"
   const imageAlt = hero?.alt || name
-  const priceFrom = meta.priceFrom || destination.priceFrom
+  // `destination.priceFrom` already overlays live `/admin/pricing` fares when a matching zone exists.
+  const priceFrom =
+    destination.priceFrom && destination.priceFrom !== "€—"
+      ? destination.priceFrom
+      : meta.priceFrom || destination.priceFrom
   // Prefer the CMS Hero Heading for <h1>; only fall back to the SEO template
   // when the destination hasn't been customized in CMS or has no hero heading.
   const heroHeading = hero?.heading?.trim() || ""

@@ -881,13 +881,13 @@ function RuleMobileCard({
 
     setPending(true)
     try {
-      await apiPatch("/api/admin/pricing-rules", {
+      const res = await apiPatch<RuleSyncResponse>("/api/admin/pricing-rules", {
         id: rule.id,
         baseFare: base,
         perKmRate: perKm,
         minFare: min,
       })
-      toast.success("Pricing rule updated.")
+      toast.success(formatRuleSavedToast("Pricing rule updated.", res))
       setEditing(false)
       onSaved()
     } catch (err) {
@@ -1065,6 +1065,38 @@ function RuleMobileCard({
   )
 }
 
+type RuleSyncResponse = {
+  sync?: {
+    syncedDestinationSlugs?: string[]
+    syncedDestinationRows?: number
+    syncedTransferSlugs?: string[]
+    syncedTransferRows?: number
+  } | null
+}
+
+function formatRuleSavedToast(baseMessage: string, res?: RuleSyncResponse) {
+  const sync = res?.sync
+  if (!sync) return baseMessage
+  const parts: string[] = []
+  const destCount = sync.syncedDestinationSlugs?.length ?? 0
+  const destRows = sync.syncedDestinationRows ?? 0
+  const transferCount = sync.syncedTransferSlugs?.length ?? 0
+  const transferRows = sync.syncedTransferRows ?? 0
+  if (destCount > 0) {
+    parts.push(
+      `${destCount} destination${destCount === 1 ? "" : "s"} (${destRows} locale${destRows === 1 ? "" : "s"})`,
+    )
+  }
+  if (transferCount > 0) {
+    parts.push(
+      `${transferCount} transfer${transferCount === 1 ? "" : "s"} (${transferRows} locale${transferRows === 1 ? "" : "s"})`,
+    )
+  }
+  return parts.length > 0
+    ? `${baseMessage} Synced to ${parts.join(" & ")}.`
+    : baseMessage
+}
+
 function RuleRow({
   rule,
   canManage,
@@ -1113,13 +1145,13 @@ function RuleRow({
 
     setPending(true)
     try {
-      await apiPatch("/api/admin/pricing-rules", {
+      const res = await apiPatch<RuleSyncResponse>("/api/admin/pricing-rules", {
         id: rule.id,
         baseFare: base,
         perKmRate: perKm,
         minFare: min,
       })
-      toast.success("Pricing rule updated.")
+      toast.success(formatRuleSavedToast("Pricing rule updated.", res))
       setEditing(false)
       onSaved()
     } catch (err) {
@@ -1329,14 +1361,14 @@ function AddRuleDialog({
     }
     setPending(true)
     try {
-      await apiPost("/api/admin/pricing-rules", {
+      const res = await apiPost<RuleSyncResponse>("/api/admin/pricing-rules", {
         zoneId,
         vehicleType,
         baseFare: base,
         perKmRate: perKm,
         minFare: min,
       })
-      toast.success("Pricing rule added.")
+      toast.success(formatRuleSavedToast("Pricing rule added.", res))
       setOpen(false)
       reset()
       onCreated()
