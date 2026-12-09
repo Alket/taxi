@@ -1,5 +1,10 @@
 import { prisma } from "@/lib/db"
-import { loadLiveZonePricesBySlug } from "@/lib/pricing-cms-sync"
+import {
+  interpolateBlogPost,
+  interpolateDestinationDocument,
+  interpolatePricePlaceholders,
+  loadLiveZonePriceSnapshots,
+} from "@/lib/price-placeholders"
 import { DESTINATIONS, type Destination, slugifyDestinationId } from "@/lib/destinations"
 import { BLOG_POSTS } from "@/lib/blog/posts"
 import {
@@ -1453,12 +1458,13 @@ export async function listBlogPostsFromCms(
     ...rows.map((r) => r.slug).filter((s) => !builtInSlugs.has(s)),
   ])
 
+  const snapshots = await loadLiveZonePriceSnapshots()
   const posts: NonNullable<ReturnType<typeof pageContentToBlogPost>>[] = []
   for (const slug of slugs) {
     const page = await resolvePageContent(slug, locale)
     if (!page) continue
     const post = pageContentToBlogPost(page)
-    if (post) posts.push(post)
+    if (post) posts.push(interpolateBlogPost(post, snapshots))
   }
 
   return posts.sort(
@@ -1471,9 +1477,13 @@ export async function getBlogPostFromCms(
   postSlug: string,
   localeInput?: string | null,
 ) {
-  const page = await resolvePageContent(`blog/${postSlug}`, localeInput)
+  const [page, snapshots] = await Promise.all([
+    resolvePageContent(`blog/${postSlug}`, localeInput),
+    loadLiveZonePriceSnapshots(),
+  ])
   if (!page) return null
-  return pageContentToBlogPost(page)
+  const post = pageContentToBlogPost(page)
+  return post ? interpolateBlogPost(post, snapshots) : null
 }
 
 function destinationCardImage(
@@ -1552,9 +1562,29 @@ export async function resolveDestinationPage(
   id: string,
   localeInput?: string | null,
 ): Promise<{ page: PageContentRecord; document: DestinationDocument } | null> {
-  const page = await resolvePageContent(`destinations/${id}`, localeInput)
+  const [page, snapshots] = await Promise.all([
+    resolvePageContent(`destinations/${id}`, localeInput),
+    loadLiveZonePriceSnapshots(),
+  ])
   if (!page?.destinationDocument) return null
-  return { page, document: page.destinationDocument }
+  const document = interpolateDestinationDocument(
+    page.destinationDocument,
+    snapshots,
+    id,
+  )
+  return {
+    page: {
+      ...page,
+      title: interpolatePricePlaceholders(page.title, snapshots, id),
+      description: interpolatePricePlaceholders(
+        page.description,
+        snapshots,
+        id,
+      ),
+      destinationDocument: document,
+    },
+    document,
+  }
 }
 
 /** Destination cards for the homepage carousel (CMS with code fallbacks). */
@@ -1653,17 +1683,28 @@ export async function resolveDestinationCards(
   }
 
   const cards = selected.map((item) => item.card)
-  const [byUrl, livePricesBySlug] = await Promise.all([
+  const [byUrl, snapshots] = await Promise.all([
     mediaMetaByUrls(cards.map((card) => card.image)),
-    loadLiveZonePricesBySlug(),
+    loadLiveZonePriceSnapshots(),
   ])
   return cards.map((card) => {
     const meta = byUrl.get(card.image)
-    const livePrice =
-      livePricesBySlug.get(card.id) ?? livePricesBySlug.get(card.slug)
+    const livePrice = snapshots.get(card.id) ?? snapshots.get(card.slug)
+    const zoneKey = card.id || card.slug
     return {
       ...card,
-      ...(livePrice ? { priceFrom: livePrice.formatted } : {}),
+      name: interpolatePricePlaceholders(card.name, snapshots, zoneKey),
+      description: interpolatePricePlaceholders(
+        card.description,
+        snapshots,
+        zoneKey,
+      ),
+      badge: card.badge
+        ? interpolatePricePlaceholders(card.badge, snapshots, zoneKey)
+        : card.badge,
+      priceFrom: livePrice
+        ? livePrice.price
+        : interpolatePricePlaceholders(card.priceFrom, snapshots, zoneKey),
       imageAlt: resolveMediaAlt(meta, card.name),
     }
   })

@@ -352,6 +352,12 @@ export function TransferEditorView({ slug }: { slug: string }) {
                   patch({ catalogPriceEur: Number(e.target.value) || 0 })
                 }
               />
+              <p className="text-[11px] text-muted-foreground">
+                Auto-synced from /admin/pricing. Use{" "}
+                <code className="font-mono">{"{{price}}"}</code>,{" "}
+                <code className="font-mono">{"{{sedanPrice}}"}</code>, or{" "}
+                <code className="font-mono">{"{{minivanPrice}}"}</code> in copy &amp; FAQs.
+              </p>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label className="text-xs text-muted-foreground">

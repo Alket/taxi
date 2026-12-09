@@ -27,6 +27,10 @@ import {
   resolvePageContent,
 } from "@/lib/page-content"
 import {
+  interpolateBlogPost,
+  loadLiveZonePriceSnapshots,
+} from "@/lib/price-placeholders"
+import {
   localizeFallbackSearchCopy,
   searchTitle,
 } from "@/lib/seo/search-meta"
@@ -53,14 +57,21 @@ export async function generateMetadata({
 }: PageProps): Promise<Metadata> {
   const { slug } = await params
   const locale = await getRequestLocale()
-  const [pageRecord, englishRecord] = await Promise.all([
+  const [pageRecord, englishRecord, snapshots] = await Promise.all([
     loadBlogPageRecord(slug, locale),
     locale === DEFAULT_LOCALE
       ? Promise.resolve(null)
       : loadBlogPageRecord(slug, DEFAULT_LOCALE),
+    loadLiveZonePriceSnapshots(),
   ])
-  const post = pageRecord ? pageContentToBlogPost(pageRecord) : null
-  const englishPost = englishRecord ? pageContentToBlogPost(englishRecord) : null
+  const rawPost = pageRecord ? pageContentToBlogPost(pageRecord) : null
+  const rawEnglishPost = englishRecord
+    ? pageContentToBlogPost(englishRecord)
+    : null
+  const post = rawPost ? interpolateBlogPost(rawPost, snapshots) : null
+  const englishPost = rawEnglishPost
+    ? interpolateBlogPost(rawEnglishPost, snapshots)
+    : null
   if (!post) return { title: "Guide not found" }
 
   const path = `/blog/${post.slug}`
@@ -118,13 +129,16 @@ export async function generateMetadata({
 export default async function BlogPostPage({ params }: PageProps) {
   const { slug } = await params
   const locale = await getRequestLocale()
-  const [pageRecord, catalog, destinationCards, settings] = await Promise.all([
-    loadBlogPageRecord(slug, locale),
-    getBlogCatalog(),
-    resolveDestinationCards(locale),
-    getSettings(),
-  ])
-  const post = pageRecord ? pageContentToBlogPost(pageRecord) : null
+  const [pageRecord, catalog, destinationCards, settings, snapshots] =
+    await Promise.all([
+      loadBlogPageRecord(slug, locale),
+      getBlogCatalog(),
+      resolveDestinationCards(locale),
+      getSettings(),
+      loadLiveZonePriceSnapshots(),
+    ])
+  const rawPost = pageRecord ? pageContentToBlogPost(pageRecord) : null
+  const post = rawPost ? interpolateBlogPost(rawPost, snapshots) : null
   if (!post) notFound()
 
   const author = authorFromCatalog(catalog, post.authorId)

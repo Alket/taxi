@@ -7,6 +7,7 @@ import {
 import { DESTINATION_SLUG_ALIASES } from "@/lib/destinations"
 import { LOCALES } from "@/lib/i18n/locales"
 import { parseSections } from "@/lib/page-content-shared"
+import { invalidatePriceSnapshotsCache } from "@/lib/price-placeholders"
 import {
   parseTransferDocument,
   serializeTransferDocument,
@@ -149,32 +150,36 @@ function pickStartingRule(
 }
 
 /**
- * Update the currency amount inside a highlighted transfer comparison row's
- * `priceClarity` label (e.g. "Fixed €150 quote" → "Fixed €130 quote",
- * "Tariffa fissa €150" → "Tariffa fissa €130") while preserving the localized
- * wording across all 7 languages.
+ * Update the currency amount inside localized price strings such as a
+ * highlighted transfer comparison row (`"Fixed €150 quote"` → `"Fixed €130 quote"`)
+ * or destination transfer link anchor (`"Book Tirana Airport to Durrës Transfer (€50)"`
+ * → `"Book Tirana Airport to Durrës Transfer (€55)"`), preserving the wording
+ * across all 7 languages.
  */
-export function updateHighlightedPriceClarity(
-  priceClarity: string,
+export function replaceEmbeddedPrice(
+  text: string,
   formattedPrice: string,
 ): string {
-  if (!priceClarity) return priceClarity
+  if (!text) return text
   // Matches €150, € 150.00, $150, £150
-  if (/[€$£]\s*\d+(?:[.,]\d{1,2})?/.test(priceClarity)) {
-    return priceClarity.replace(
+  if (/[€$£]\s*\d+(?:[.,]\d{1,2})?/.test(text)) {
+    return text.replace(
       /[€$£]\s*\d+(?:[.,]\d{1,2})?/,
       () => formattedPrice,
     )
   }
   // Matches 150€, 150 €, 150 EUR
-  if (/\d+(?:[.,]\d{1,2})?\s*(?:€|EUR\b)/i.test(priceClarity)) {
-    return priceClarity.replace(
+  if (/\d+(?:[.,]\d{1,2})?\s*(?:€|EUR\b)/i.test(text)) {
+    return text.replace(
       /\d+(?:[.,]\d{1,2})?\s*(?:€|EUR\b)/i,
       () => formattedPrice,
     )
   }
-  return priceClarity
+  return text
 }
+
+/** Backwards-compatible alias for transfer comparison table rows. */
+export const updateHighlightedPriceClarity = replaceEmbeddedPrice
 
 /** Resolve the live starting price for a single zone. */
 export async function resolveZoneStartingPrice(
@@ -295,6 +300,7 @@ export async function syncZonePricesToCms(
   zoneId: string,
   options?: { skipRevalidate?: boolean },
 ): Promise<ZoneCmsSyncResult | null> {
+  invalidatePriceSnapshotsCache()
   const zone = await prisma.zone.findUnique({
     where: { id: zoneId },
     select: { id: true, name: true, active: true },
@@ -408,9 +414,15 @@ export async function syncZonePricesToCms(
         updatedAt: row.updatedAt.toISOString(),
       })
 
+      const nextTransferLinkAnchor = replaceEmbeddedPrice(
+        parsed.meta.transferLinkAnchor,
+        price.formatted,
+      )
+
       if (
         parsed.meta.priceFrom === price.formatted &&
-        parsed.meta.priceCurrency === price.currency
+        parsed.meta.priceCurrency === price.currency &&
+        parsed.meta.transferLinkAnchor === nextTransferLinkAnchor
       ) {
         continue
       }
@@ -421,6 +433,7 @@ export async function syncZonePricesToCms(
           ...parsed.meta,
           priceFrom: price.formatted,
           priceCurrency: price.currency,
+          transferLinkAnchor: nextTransferLinkAnchor,
         },
       })
 
@@ -455,13 +468,17 @@ export async function syncZonePricesToCms(
   const destList = [...syncedDestinationSlugs]
   const transferList = [...syncedTransferSlugs]
 
-  if (!options?.skipRevalidate && (destList.length > 0 || transferList.length > 0)) {
+  if (!options?.skipRevalidate) {
     const [{ revalidatePath }, { revalidateAllLocales }, { notifyIndexNowPaths }] =
       await Promise.all([
         import("next/cache"),
         import("@/lib/revalidate-locales"),
         import("@/lib/indexnow"),
       ])
+    // Always revalidate blog routes so posts using {{price:<zone>}} refresh too.
+    revalidateAllLocales("/blog")
+    revalidatePath("/blog/[slug]", "page")
+
     const notifyPaths: string[] = []
     if (destList.length > 0) {
       revalidateAllLocales("/")
@@ -531,8 +548,10 @@ export async function syncAllZonePricesToCms(): Promise<ZoneCmsSyncResult[]> {
     revalidateAllLocales("/")
     revalidateAllLocales("/destinations")
     revalidateAllLocales("/transfers")
+    revalidateAllLocales("/blog")
     revalidatePath("/destinations/[slug]", "page")
     revalidatePath("/transfers/[slug]", "page")
+    revalidatePath("/blog/[slug]", "page")
     revalidatePath("/admin/pages")
     revalidatePath("/admin/transfers")
 

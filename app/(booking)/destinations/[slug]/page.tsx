@@ -36,6 +36,7 @@ import {
   resolveDestinationPage,
 } from "@/lib/page-content"
 import { resolveDestinationTransferLink } from "@/lib/transfers/routes"
+import { replaceEmbeddedPrice } from "@/lib/pricing-cms-sync"
 import { listPublicReviews } from "@/lib/reviews"
 import { getSettings } from "@/lib/settings"
 import { destinationSearchCopy, searchTitle } from "@/lib/seo/search-meta"
@@ -309,7 +310,14 @@ export default async function DestinationPage({ params }: PageProps) {
         })
       : null
 
-  const transferLink = resolveDestinationTransferLink(destination.id, meta)
+  const rawTransferLink = resolveDestinationTransferLink(destination.id, meta)
+  const transferLink =
+    rawTransferLink && priceFrom && priceFrom !== "€—"
+      ? {
+          ...rawTransferLink,
+          anchor: replaceEmbeddedPrice(rawTransferLink.anchor, priceFrom),
+        }
+      : rawTransferLink
 
   return (
     <>

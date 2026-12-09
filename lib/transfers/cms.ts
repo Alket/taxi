@@ -26,6 +26,10 @@ import {
   calculatePriceForZone,
   UncoveredDestinationError,
 } from "@/lib/pricing"
+import {
+  interpolateTransferRoute,
+  loadLiveZonePriceSnapshots,
+} from "@/lib/price-placeholders"
 import { getDestination } from "@/lib/destinations"
 import type { VehicleType } from "@/lib/types"
 
@@ -283,7 +287,10 @@ export async function resolveTransferSeed(
 export async function hydrateTransferRoute(
   seed: TransferRouteSeed,
 ): Promise<TransferRoute> {
-  const live = await resolveLivePriceEur(seed.zoneName)
+  const [live, snapshots] = await Promise.all([
+    resolveLivePriceEur(seed.zoneName),
+    loadLiveZonePriceSnapshots(),
+  ])
   const dest = seed.destinationId
     ? getDestination(seed.destinationId)
     : null
@@ -296,12 +303,13 @@ export async function hydrateTransferRoute(
       : seed.catalogPriceEur
 
   const { catalogPriceEur: _c, ...rest } = seed
-  return {
+  const hydrated: TransferRoute = {
     ...rest,
     heroImageUrl: seed.heroImageUrl || dest?.image || "",
     priceEur: live ?? fallback,
     priceFromLiveQuote: live != null,
   }
+  return interpolateTransferRoute(hydrated, snapshots)
 }
 
 export async function listCmsTransferSlugs(): Promise<string[]> {
