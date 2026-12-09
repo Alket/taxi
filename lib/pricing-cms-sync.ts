@@ -1,5 +1,3 @@
-import { revalidatePath } from "next/cache"
-
 import { prisma } from "@/lib/db"
 import {
   isDestinationDocumentV2,
@@ -8,14 +6,29 @@ import {
 } from "@/lib/destination-document"
 import { DESTINATION_SLUG_ALIASES } from "@/lib/destinations"
 import { LOCALES } from "@/lib/i18n/locales"
-import { notifyIndexNowPaths } from "@/lib/indexnow"
 import { parseSections } from "@/lib/page-content-shared"
-import { revalidateAllLocales } from "@/lib/revalidate-locales"
-import { getBookingPolicy } from "@/lib/settings"
 import {
   parseTransferDocument,
   serializeTransferDocument,
 } from "@/lib/transfers/cms"
+
+async function loadVehiclePolicy(): Promise<{
+  sedanEnabled: boolean
+  minivanEnabled: boolean
+}> {
+  try {
+    const row = await prisma.settings.findUnique({
+      where: { id: "default" },
+      select: { sedanEnabled: true, minivanEnabled: true },
+    })
+    return {
+      sedanEnabled: row?.sedanEnabled ?? true,
+      minivanEnabled: row?.minivanEnabled ?? true,
+    }
+  } catch {
+    return { sedanEnabled: true, minivanEnabled: true }
+  }
+}
 
 export type ZoneStartingPrice = {
   zoneId: string
@@ -183,7 +196,7 @@ export async function resolveZoneStartingPrice(
         },
       },
     }),
-    getBookingPolicy(),
+    loadVehiclePolicy(),
   ])
 
   if (!zone || !zone.active) return null
@@ -223,7 +236,7 @@ export async function loadLiveZonePricesBySlug(): Promise<
           },
         },
       }),
-      getBookingPolicy(),
+      loadVehiclePolicy(),
     ])
 
     for (const zone of zones) {
@@ -442,7 +455,13 @@ export async function syncZonePricesToCms(
   const destList = [...syncedDestinationSlugs]
   const transferList = [...syncedTransferSlugs]
 
-  if (!options?.skipRevalidate) {
+  if (!options?.skipRevalidate && (destList.length > 0 || transferList.length > 0)) {
+    const [{ revalidatePath }, { revalidateAllLocales }, { notifyIndexNowPaths }] =
+      await Promise.all([
+        import("next/cache"),
+        import("@/lib/revalidate-locales"),
+        import("@/lib/indexnow"),
+      ])
     const notifyPaths: string[] = []
     if (destList.length > 0) {
       revalidateAllLocales("/")
@@ -503,6 +522,12 @@ export async function syncAllZonePricesToCms(): Promise<ZoneCmsSyncResult[]> {
   }
 
   if (changedDestSlugs.size > 0 || changedTransferSlugs.size > 0) {
+    const [{ revalidatePath }, { revalidateAllLocales }, { notifyIndexNowPaths }] =
+      await Promise.all([
+        import("next/cache"),
+        import("@/lib/revalidate-locales"),
+        import("@/lib/indexnow"),
+      ])
     revalidateAllLocales("/")
     revalidateAllLocales("/destinations")
     revalidateAllLocales("/transfers")
