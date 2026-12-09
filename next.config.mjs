@@ -32,11 +32,11 @@ const nextConfig = {
     ]
     const cspReportOnly = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://js.stripe.com https://invitejs.trustpilot.com https://widget.trustpilot.com https://maps.googleapis.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://www.clarity.ms https://scripts.clarity.ms https://js.stripe.com https://invitejs.trustpilot.com https://widget.trustpilot.com https://maps.googleapis.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://www.google.com https://api.stripe.com https://*.stripe.com https://api.pokpay.io https://api-staging.pokpay.io https://*.pokpay.io https://api-m.paypal.com https://api-m.sandbox.paypal.com https://*.trustpilot.com https://maps.googleapis.com",
+      "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://www.google.com https://*.clarity.ms https://c.bing.com https://api.stripe.com https://*.stripe.com https://api.pokpay.io https://api-staging.pokpay.io https://*.pokpay.io https://api-m.paypal.com https://api-m.sandbox.paypal.com https://*.trustpilot.com https://maps.googleapis.com",
       "frame-src 'self' https:",
       "object-src 'none'",
       "base-uri 'self'",
@@ -137,6 +137,14 @@ const nextConfig = {
         {
           source: "/uploads/pages/:filename",
           destination: "/api/uploads/pages/:filename",
+        },
+      ],
+      // Serve the IndexNow ownership verification file at `/<key>.txt` without
+      // shadowing static files in public/ or built-in routes like /robots.txt.
+      afterFiles: [
+        {
+          source: "/:key([a-zA-Z0-9-]{8,128}).txt",
+          destination: "/api/indexnow-key/:key",
         },
       ],
     }

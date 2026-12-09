@@ -294,7 +294,10 @@ function PendingPaymentState({
   locale: Locale
 }) {
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-10 md:px-6">
+    <div
+      data-clarity-mask="true"
+      className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-10 md:px-6"
+    >
       <div className="flex flex-col items-center gap-3 text-center">
         <div className="flex size-16 items-center justify-center rounded-full bg-amber-500/10 text-amber-600 ring-8 ring-amber-500/5 sm:size-20">
           <ClockIcon className="size-9 sm:size-11" strokeWidth={2.2} />
@@ -646,7 +649,10 @@ export default async function Page({ params, searchParams }: PageProps) {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-lg animate-in fade-in-0 slide-in-from-bottom-2 flex-col gap-6 px-4 py-12 duration-500 md:max-w-xl md:px-6">
+    <div
+      data-clarity-mask="true"
+      className="mx-auto flex w-full max-w-lg animate-in fade-in-0 slide-in-from-bottom-2 flex-col gap-6 px-4 py-12 duration-500 md:max-w-xl md:px-6"
+    >
       <BookingPurchaseTracker
         transactionId={booking.referenceCode}
         value={booking.totalPrice}

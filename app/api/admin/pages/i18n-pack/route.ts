@@ -4,6 +4,7 @@ import { z } from "zod"
 
 import { requireAdmin } from "@/lib/auth"
 import { LOCALES, isLocale, type Locale } from "@/lib/i18n/locales"
+import { notifyIndexNowPaths } from "@/lib/indexnow"
 import { listAdminPages } from "@/lib/page-content"
 import {
   I18N_MAX_BODY_BYTES,
@@ -97,11 +98,24 @@ export async function POST(request: Request) {
     revalidatePath("/destinations/[slug]", "page")
 
     const pages = await listAdminPages().catch(() => [])
+    const notifyPaths = [
+      "/",
+      "/destinations",
+      "/blog",
+      "/cancellation-policy",
+      "/privacy-policy",
+      "/terms",
+      "/cookies",
+    ]
     for (const page of pages) {
       if (page.isDestination || page.isBlog || page.slug === "blog") {
         revalidateAllLocales(page.path)
+        notifyPaths.push(page.path)
       }
     }
+
+    const importedLocales = locales.length > 0 ? locales : [...LOCALES]
+    notifyIndexNowPaths(notifyPaths, importedLocales)
 
     return NextResponse.json({
       ok: true,

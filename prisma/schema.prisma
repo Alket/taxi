@@ -549,6 +549,10 @@ model Settings {
   searchIndexingEnabled       Boolean          @default(false)
   /** Google Tag Manager container ID (e.g. GTM-XXXXXXX). Empty → GTM off. */
   gtmContainerId              String           @default("")
+  /** Microsoft Clarity project ID (e.g. zqie0pnkss). Empty → Clarity off. */
+  clarityProjectId            String           @default("zqie0pnkss")
+  /** IndexNow API key (8–128 alphanumeric/hyphen chars). Empty → IndexNow off. */
+  indexNowKey                 String           @default("")
   displayCurrencies           String[]
   freeCancellationHours       Int              @default(24)
   depositPercentage           Int              @default(30)

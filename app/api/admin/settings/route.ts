@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 
 import { requireAdmin } from "@/lib/auth"
 import { prisma } from "@/lib/db"
+import { invalidateIndexNowKeyCache } from "@/lib/indexnow"
 import {
   clampNumber,
   getSettings,
@@ -95,6 +96,34 @@ export async function PATCH(request: Request) {
         )
       }
       data.gtmContainerId = raw
+    }
+
+    if (typeof body.clarityProjectId === "string") {
+      const raw = body.clarityProjectId.trim().toLowerCase()
+      if (raw && !/^[a-z0-9]{6,32}$/.test(raw)) {
+        return NextResponse.json(
+          {
+            error:
+              "Microsoft Clarity project ID must be 6–32 lowercase letters and numbers (e.g. zqie0pnkss).",
+          },
+          { status: 400 },
+        )
+      }
+      data.clarityProjectId = raw
+    }
+
+    if (typeof body.indexNowKey === "string") {
+      const raw = body.indexNowKey.trim()
+      if (raw && !/^[a-zA-Z0-9-]{8,128}$/.test(raw)) {
+        return NextResponse.json(
+          {
+            error:
+              "IndexNow key must be 8–128 characters using only letters, numbers, and hyphens.",
+          },
+          { status: 400 },
+        )
+      }
+      data.indexNowKey = raw
     }
 
     if (Array.isArray(body.displayCurrencies)) {
@@ -479,6 +508,10 @@ export async function PATCH(request: Request) {
       where: { id: SETTINGS_ID },
       data,
     })
+
+    if (typeof data.indexNowKey === "string") {
+      invalidateIndexNowKeyCache()
+    }
 
     if (typeof body.cashOnArrivalEnabled === "boolean") {
       revalidateAllLocales("/cancellation-policy")

@@ -5,9 +5,11 @@ import { z } from "zod"
 import { requireAdmin } from "@/lib/auth"
 import {
   DEFAULT_LOCALE,
+  LOCALES,
   isLocale,
   type Locale,
 } from "@/lib/i18n/locales"
+import { notifyIndexNowPaths } from "@/lib/indexnow"
 import { revalidateAllLocales } from "@/lib/revalidate-locales"
 import {
   deleteOrResetTransfer,
@@ -129,6 +131,7 @@ export async function PUT(request: Request, { params }: Params) {
       locale,
     )
     revalidateTransferPaths(slug)
+    notifyIndexNowPaths([`/transfers/${slug}`], [locale])
     const transfer = await getAdminTransfer(slug, locale)
     return NextResponse.json({
       seed,
@@ -157,6 +160,7 @@ export async function DELETE(_request: Request, { params }: Params) {
   try {
     const result = await deleteOrResetTransfer(slug)
     revalidateTransferPaths(slug)
+    notifyIndexNowPaths([`/transfers/${slug}`], LOCALES)
     return NextResponse.json(result)
   } catch (error) {
     return NextResponse.json(

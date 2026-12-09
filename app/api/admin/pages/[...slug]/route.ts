@@ -4,7 +4,8 @@ import { z } from "zod"
 
 import { requireAdmin } from "@/lib/auth"
 import { prisma } from "@/lib/db"
-import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n/locales"
+import { DEFAULT_LOCALE, LOCALES, isLocale, type Locale } from "@/lib/i18n/locales"
+import { notifyIndexNowPaths } from "@/lib/indexnow"
 import { revalidateAllLocales } from "@/lib/revalidate-locales"
 import {
   destinationHeroImage,
@@ -122,6 +123,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       revalidateAllLocales("/destinations")
       revalidateAllLocales("/blog")
       revalidatePath("/admin/pages")
+      notifyIndexNowPaths(["/", "/destinations", def.path], LOCALES)
       return NextResponse.json(result)
     } catch (error) {
       return NextResponse.json(
@@ -252,6 +254,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     revalidateAllLocales(def.path)
     revalidateAllLocales("/destinations")
     revalidatePath("/destinations/[slug]", "page")
+    notifyIndexNowPaths([def.path, "/destinations", "/"], [locale])
 
     return NextResponse.json({
       page: serializePageContent(row, { hasLocaleRow: true }),
@@ -339,6 +342,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     revalidateAllLocales(def.path)
     revalidateAllLocales("/destinations")
     revalidatePath("/destinations/[slug]", "page")
+    notifyIndexNowPaths([def.path, "/destinations", "/"], [locale])
 
     return NextResponse.json({
       page: serializePageContent(row, { hasLocaleRow: true }),
@@ -429,6 +433,11 @@ export async function PATCH(request: Request, context: RouteContext) {
     revalidateAllLocales("/blog")
   }
 
+  const notifyPaths = [def.path]
+  if (slug.startsWith("destinations/")) notifyPaths.push("/destinations", "/")
+  if (slug.startsWith("blog/")) notifyPaths.push("/blog")
+  notifyIndexNowPaths(notifyPaths, [locale])
+
   return NextResponse.json({
     page: serializePageContent(row, { hasLocaleRow: true }),
   })
@@ -454,6 +463,11 @@ export async function DELETE(_request: Request, context: RouteContext) {
     if (slug === "privacy-policy") revalidateAllLocales("/privacy-policy")
     if (slug === "terms") revalidateAllLocales("/terms")
     if (slug === "cookies") revalidateAllLocales("/cookies")
+    const deletedPath = slug === "home" ? "/" : `/${slug}`
+    const notifyPaths = [deletedPath]
+    if (slug.startsWith("destinations/")) notifyPaths.push("/destinations", "/")
+    if (slug.startsWith("blog/")) notifyPaths.push("/blog")
+    notifyIndexNowPaths(notifyPaths, LOCALES)
     return NextResponse.json(result)
   } catch (error) {
     return NextResponse.json(

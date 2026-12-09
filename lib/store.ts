@@ -490,6 +490,8 @@ const settings: Settings = {
   faviconUrl: "",
   searchIndexingEnabled: false,
   gtmContainerId: "",
+  clarityProjectId: "zqie0pnkss",
+  indexNowKey: "",
   displayCurrencies: ["EUR", "GBP"],
   freeCancellationHours: 24,
   depositPercentage: 30,

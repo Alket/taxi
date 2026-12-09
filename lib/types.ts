@@ -424,6 +424,10 @@ export interface Settings {
   searchIndexingEnabled: boolean
   /** Google Tag Manager container ID (GTM-XXXX). Empty → not installed. */
   gtmContainerId: string
+  /** Microsoft Clarity project ID (e.g. zqie0pnkss). Empty → not installed. */
+  clarityProjectId: string
+  /** IndexNow verification key (8–128 alphanumeric/hyphen chars). Empty → off. */
+  indexNowKey: string
   displayCurrencies: DisplayCurrency[]
   freeCancellationHours: number
   depositPercentage: number

@@ -126,6 +126,8 @@ export function serializeSettings(
     faviconUrl: row.faviconUrl ?? "",
     searchIndexingEnabled: row.searchIndexingEnabled ?? false,
     gtmContainerId: row.gtmContainerId?.trim() ?? "",
+    clarityProjectId: row.clarityProjectId?.trim() ?? "",
+    indexNowKey: row.indexNowKey?.trim() ?? "",
     displayCurrencies: row.displayCurrencies.filter((currency): currency is DisplayCurrency =>
       VALID_CURRENCIES.includes(currency as DisplayCurrency),
     ),
@@ -220,6 +222,8 @@ export async function getSettingsRow() {
       faviconUrl: "",
       searchIndexingEnabled: false,
       gtmContainerId: "",
+      clarityProjectId: "zqie0pnkss",
+      indexNowKey: "",
       displayCurrencies: ["EUR"],
       freeCancellationHours: 24,
       depositPercentage: 30,

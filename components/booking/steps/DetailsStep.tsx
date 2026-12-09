@@ -333,6 +333,7 @@ export function DetailsStep() {
 
   return (
     <form
+      data-clarity-mask="true"
       className="flex w-full flex-col gap-8"
       onSubmit={(e) => e.preventDefault()}
     >

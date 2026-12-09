@@ -3,6 +3,8 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { requireAdmin } from "@/lib/auth"
+import { DEFAULT_LOCALE, LOCALES } from "@/lib/i18n/locales"
+import { notifyIndexNowPaths } from "@/lib/indexnow"
 import {
   parseDestinationDocumentJson,
   parseDestinationDocumentJsonText,
@@ -67,6 +69,7 @@ export async function POST(request: Request) {
       revalidateAllLocales("/blog")
       revalidatePath("/blog/[slug]", "page")
       revalidatePath("/admin/pages")
+      notifyIndexNowPaths([`/${page.slug}`, "/blog"], [DEFAULT_LOCALE])
       return NextResponse.json({ page }, { status: 201 })
     } catch (error) {
       return NextResponse.json(
@@ -97,6 +100,7 @@ export async function POST(request: Request) {
       revalidateAllLocales("/destinations")
       revalidatePath("/destinations/[slug]", "page")
       revalidatePath("/admin/pages")
+      notifyIndexNowPaths([`/${page.slug}`, "/destinations", "/"], LOCALES)
       return NextResponse.json({ page }, { status: 201 })
     } catch (error) {
       return NextResponse.json(
@@ -124,6 +128,7 @@ export async function POST(request: Request) {
     revalidateAllLocales("/destinations")
     revalidatePath("/destinations/[slug]", "page")
     revalidatePath("/admin/pages")
+    notifyIndexNowPaths([`/${page.slug}`, "/destinations", "/"], LOCALES)
     return NextResponse.json({ page }, { status: 201 })
   } catch (error) {
     return NextResponse.json(

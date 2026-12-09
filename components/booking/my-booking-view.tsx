@@ -241,7 +241,7 @@ export function MyBookingView() {
   }
 
   return (
-    <div>
+    <div data-clarity-mask="true">
       <section className="relative isolate -mt-24 h-[min(48svh,26rem)] min-h-[19rem] overflow-hidden md:h-[min(44svh,30rem)]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img

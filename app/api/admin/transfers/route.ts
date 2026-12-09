@@ -3,6 +3,8 @@ import { NextResponse } from "next/server"
 import { z } from "zod"
 
 import { requireAdmin } from "@/lib/auth"
+import { DEFAULT_LOCALE } from "@/lib/i18n/locales"
+import { notifyIndexNowPaths } from "@/lib/indexnow"
 import { revalidateAllLocales } from "@/lib/revalidate-locales"
 import {
   createTransferSeed,
@@ -62,6 +64,7 @@ export async function POST(request: Request) {
           : parseTransferSeedJson(rawJson)
       const seed = await createTransferSeedFromJson(parsedSeed, overrideSlug)
       revalidateTransferPaths(seed.slug)
+      notifyIndexNowPaths([`/transfers/${seed.slug}`], [DEFAULT_LOCALE])
       return NextResponse.json({ seed }, { status: 201 })
     } catch (error) {
       return NextResponse.json(
@@ -84,6 +87,7 @@ export async function POST(request: Request) {
   try {
     const seed = await createTransferSeed(parsed.data)
     revalidateTransferPaths(seed.slug)
+    notifyIndexNowPaths([`/transfers/${seed.slug}`], [DEFAULT_LOCALE])
     return NextResponse.json({ seed }, { status: 201 })
   } catch (error) {
     return NextResponse.json(

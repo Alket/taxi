@@ -7,6 +7,8 @@ import { AttributionTracker } from "@/components/marketing/attribution-tracker"
 import {
   GoogleTagManager,
 } from "@/components/marketing/google-tag-manager"
+import { MicrosoftClarity } from "@/components/marketing/microsoft-clarity"
+import { MicrosoftClarityHead } from "@/components/marketing/microsoft-clarity-head"
 import { RouteProgressBar } from "@/components/marketing/route-progress-bar"
 import { TrustpilotInviteBootstrap } from "@/components/marketing/trustpilot-invite-bootstrap"
 import { TrustpilotWidgetBootstrap } from "@/components/marketing/trustpilot-widget-bootstrap"
@@ -68,12 +70,18 @@ async function resolveSearchIndexingEnabled() {
   return isSearchIndexingEnabled()
 }
 
-async function resolveGtmContainerId() {
+async function resolveTrackingIds() {
   try {
     const settings = await getSettings()
-    return settings.gtmContainerId?.trim() || ""
+    return {
+      gtmContainerId: settings.gtmContainerId?.trim() || "",
+      clarityProjectId: settings.clarityProjectId?.trim() || "",
+    }
   } catch {
-    return ""
+    return {
+      gtmContainerId: "",
+      clarityProjectId: "",
+    }
   }
 }
 
@@ -144,9 +152,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>) {
-  const [locale, gtmContainerId] = await Promise.all([
+  const [locale, { gtmContainerId, clarityProjectId }] = await Promise.all([
     getRequestLocale(),
-    resolveGtmContainerId(),
+    resolveTrackingIds(),
   ])
   const trustpilotKey =
     process.env.NEXT_PUBLIC_TRUSTPILOT_INTEGRATION_KEY?.trim() || ""
@@ -165,11 +173,14 @@ export default async function RootLayout({
         />
         {/* Trustpilot asks for the invitejs register snippet in <head> on every page */}
         <TrustpilotInviteBootstrap integrationKey={trustpilotKey} />
+        {/* Microsoft Clarity tag in <head> (skipped on /admin & /driver; Consent API v2 default denied) */}
+        <MicrosoftClarityHead projectId={clarityProjectId} />
       </head>
       <body className="font-sans antialiased">
         <RouteProgressBar />
         <AttributionTracker />
         <GoogleTagManager containerId={gtmContainerId} />
+        <MicrosoftClarity projectId={clarityProjectId} />
         {/* TrustBox widget bootstrap (Review Collector, etc.) */}
         <TrustpilotWidgetBootstrap />
         <AppThemeProvider>

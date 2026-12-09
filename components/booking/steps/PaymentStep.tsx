@@ -1249,7 +1249,7 @@ export function PaymentStep() {
   const showMethodChooser = availableMethods.length > 1
 
   return (
-    <div className="flex min-w-0 flex-col gap-6">
+    <div data-clarity-mask="true" className="flex min-w-0 flex-col gap-6">
       <Recap />
 
       <div className="rounded-xl border p-4">

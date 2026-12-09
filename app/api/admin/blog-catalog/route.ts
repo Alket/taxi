@@ -8,6 +8,8 @@ import {
   slugifyCatalogId,
 } from "@/lib/blog/catalog"
 import { listBlogPostsFromCms } from "@/lib/page-content"
+import { LOCALES } from "@/lib/i18n/locales"
+import { notifyIndexNowPaths } from "@/lib/indexnow"
 import { revalidateAllLocales } from "@/lib/revalidate-locales"
 import { revalidatePath } from "next/cache"
 
@@ -130,6 +132,7 @@ export async function PUT(request: Request) {
   revalidateAllLocales("/blog")
   revalidatePath("/blog/[slug]", "page")
   revalidatePath("/admin/pages")
+  notifyIndexNowPaths(["/blog"], LOCALES)
 
   return NextResponse.json({ catalog })
 }
