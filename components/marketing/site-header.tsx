@@ -3,13 +3,14 @@
 import { useEffect, useRef, useState } from "react"
 import Image from "next/image"
 import Link from "next/link"
-import { MenuIcon, XIcon } from "lucide-react"
+import { usePathname } from "next/navigation"
+import { MenuIcon, TicketIcon, XIcon } from "lucide-react"
 
 import { HashLink } from "@/components/marketing/hash-link"
 import { LanguageSwitcher } from "@/components/marketing/language-switcher"
 import { MarketingContainer } from "@/components/marketing/marketing-container"
 import { useLocale } from "@/lib/i18n/use-locale"
-import { localePath } from "@/lib/i18n/locales"
+import { localePath, stripLocalePrefix } from "@/lib/i18n/locales"
 import { t } from "@/lib/i18n/t"
 import { cn } from "@/lib/utils"
 
@@ -17,6 +18,8 @@ export function SiteHeader({ className }: { className?: string }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const headerRef = useRef<HTMLElement>(null)
   const locale = useLocale()
+  const pathname = usePathname() || "/"
+  const isCheckout = stripLocalePrefix(pathname) === "/book"
 
   useEffect(() => {
     if (!menuOpen) return
@@ -43,14 +46,31 @@ export function SiteHeader({ className }: { className?: string }) {
   }, [menuOpen])
 
   const nav = [
-    { href: localePath("/#book", locale), label: t(locale, "nav.book") },
     {
       href: localePath("/destinations", locale),
       label: t(locale, "nav.destinations"),
+      kind: "link" as const,
     },
-    { href: localePath("/blog", locale), label: t(locale, "nav.blog") },
-    { href: localePath("/#faq", locale), label: t(locale, "nav.faq") },
+    {
+      href: localePath("/blog", locale),
+      label: t(locale, "nav.blog"),
+      kind: "link" as const,
+    },
+    {
+      href: localePath("/#faq", locale),
+      label: t(locale, "nav.faq"),
+      kind: "hash" as const,
+    },
+    {
+      href: localePath("/my-booking", locale),
+      label: t(locale, "nav.myBooking"),
+      kind: "myBooking" as const,
+    },
   ] as const
+
+  const bookNowLabel = t(locale, "cta.bookNow")
+  const compactBookLabel =
+    bookNowLabel.length > 14 ? t(locale, "nav.book") : bookNowLabel
 
   return (
     <header ref={headerRef} className={cn("sticky top-2 z-50 sm:top-4", className)}>
@@ -73,11 +93,11 @@ export function SiteHeader({ className }: { className?: string }) {
             </Link>
           </div>
 
-          {/* Right: menu + language + My booking */}
+          {/* Right: menu + language + Book now */}
           <div className="flex items-center gap-2 sm:gap-5 lg:gap-6 xl:gap-8">
             <nav className="hidden items-center gap-5 lg:flex lg:gap-6 xl:gap-8">
-              {nav.map(({ href, label }) =>
-                href.includes("#") ? (
+              {nav.map(({ href, label, kind }) =>
+                kind === "hash" ? (
                   <HashLink
                     key={label}
                     href={href}
@@ -99,12 +119,22 @@ export function SiteHeader({ className }: { className?: string }) {
 
             <LanguageSwitcher className="hidden lg:inline-block" />
 
-            <Link
-              href={localePath("/my-booking", locale)}
-              className="shrink-0 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-xs font-extrabold tracking-wide text-primary-foreground shadow-md shadow-primary/20 transition-colors hover:bg-brand-accent-hover sm:px-6 sm:py-2.5 sm:text-sm"
-            >
-              {t(locale, "nav.myBooking")}
-            </Link>
+            {!isCheckout ? (
+              <HashLink
+                href={localePath("/#book", locale)}
+                onClick={() => setMenuOpen(false)}
+                className="shrink-0 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-xs font-extrabold tracking-wide text-primary-foreground shadow-md shadow-primary/20 touch-manipulation transition-colors hover:bg-brand-accent-hover sm:px-6 sm:py-2.5 sm:text-sm"
+              >
+                {compactBookLabel !== bookNowLabel ? (
+                  <>
+                    <span className="sm:hidden">{compactBookLabel}</span>
+                    <span className="hidden sm:inline">{bookNowLabel}</span>
+                  </>
+                ) : (
+                  bookNowLabel
+                )}
+              </HashLink>
+            ) : null}
 
             <button
               type="button"
@@ -150,9 +180,9 @@ export function SiteHeader({ className }: { className?: string }) {
           >
             <div className="rounded-3xl border border-border bg-white p-4 shadow-lg">
               <nav className="flex flex-col gap-1">
-                {nav.map(({ href, label }, index) => {
+                {nav.map(({ href, label, kind }, index) => {
                   const linkClass = cn(
-                    "rounded-xl px-4 py-3 text-sm font-bold text-brand transition-all duration-300 ease-out hover:bg-accent hover:text-primary",
+                    "flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-bold text-brand transition-all duration-300 ease-out hover:bg-accent hover:text-primary",
                     menuOpen
                       ? "translate-y-0 opacity-100"
                       : "translate-y-1 opacity-0",
@@ -161,7 +191,7 @@ export function SiteHeader({ className }: { className?: string }) {
                     transitionDelay: menuOpen ? `${80 + index * 40}ms` : "0ms",
                   } as const
 
-                  return href.includes("#") ? (
+                  return kind === "hash" ? (
                     <HashLink
                       key={label}
                       href={href}
@@ -179,7 +209,13 @@ export function SiteHeader({ className }: { className?: string }) {
                       style={style}
                       onClick={() => setMenuOpen(false)}
                     >
-                      {label}
+                      {kind === "myBooking" ? (
+                        <TicketIcon
+                          className="size-4 shrink-0 text-primary"
+                          aria-hidden
+                        />
+                      ) : null}
+                      <span>{label}</span>
                     </Link>
                   )
                 })}
