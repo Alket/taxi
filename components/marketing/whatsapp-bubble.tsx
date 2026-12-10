@@ -6,12 +6,15 @@ import { trackGaEvent } from "@/components/marketing/google-tag-manager"
 import { trackConversionEvent } from "@/lib/attribution-client"
 import { stripLocalePrefix } from "@/lib/i18n/locales"
 import { useT } from "@/lib/i18n/use-locale"
+import { cn } from "@/lib/utils"
+
+function normalizePath(pathname: string) {
+  return stripLocalePrefix(pathname.split("?")[0] || "/")
+}
 
 function isHiddenPath(pathname: string) {
-  const path = stripLocalePrefix(pathname.split("?")[0] || "/")
+  const path = normalizePath(pathname)
   return (
-    path === "/book" ||
-    path.startsWith("/book/") ||
     path === "/bookings" ||
     path.startsWith("/bookings/") ||
     path === "/admin" ||
@@ -19,6 +22,10 @@ function isHiddenPath(pathname: string) {
     path === "/driver" ||
     path.startsWith("/driver/")
   )
+}
+
+function isBookingWizardPath(pathname: string) {
+  return normalizePath(pathname) === "/book"
 }
 
 function WhatsAppLogo({ className }: { className?: string }) {
@@ -52,13 +59,16 @@ export function WhatsAppBubble({
     return null
   }
 
+  const onBookPage = isBookingWizardPath(pathname)
+  const location = onBookPage ? "booking_floating_bubble" : "floating_bubble"
+
   function handleClick() {
     trackConversionEvent("whatsapp_click", {
       path: pathname,
-      location: "floating_bubble",
+      location,
     })
     trackGaEvent("whatsapp_click", {
-      location: "floating_bubble",
+      location,
       page_path: pathname,
     })
   }
@@ -71,7 +81,12 @@ export function WhatsAppBubble({
       onClick={handleClick}
       aria-label={tr("footer.whatsappAria")}
       title={tr("footer.whatsapp")}
-      className="fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex size-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_8px_24px_rgba(37,211,102,0.4)] transition-transform duration-200 hover:scale-105 hover:bg-[#1ebe5d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366] active:scale-95 sm:right-4 sm:bottom-4 xl:right-6 xl:bottom-6 xl:size-14"
+      className={cn(
+        "fixed right-3 z-40 flex size-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_8px_24px_rgba(37,211,102,0.4)] transition-transform duration-200 hover:scale-105 hover:bg-[#1ebe5d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366] active:scale-95 sm:right-4 xl:right-6 xl:size-14",
+        onBookPage
+          ? "bottom-[calc(5.75rem+env(safe-area-inset-bottom))] lg:bottom-4 xl:bottom-6"
+          : "bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-4 xl:bottom-6",
+      )}
     >
       <WhatsAppLogo className="size-6 xl:size-7" />
     </a>

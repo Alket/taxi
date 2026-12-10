@@ -51,6 +51,7 @@ import { cn } from "@/lib/utils"
 
 import { getFirstInvalidBookingField } from "@/lib/booking-validation"
 import { dispatchBookingFieldFocus } from "@/lib/booking-field-focus"
+import { trackGaEvent } from "@/components/marketing/google-tag-manager"
 
 function MobileSummaryBar({
   open,
@@ -232,11 +233,30 @@ export function BookingShell({
         ? tr("book.stepDetailsTitle")
         : tr("book.stepPaymentTitle")
 
+  const trackedDetailsRef = React.useRef(false)
+  React.useEffect(() => {
+    if (!hydrated || isHero || !startedFromHero) return
+    if (currentStep !== 1 || trackedDetailsRef.current) return
+    trackedDetailsRef.current = true
+    const state = useBookingStore.getState()
+    trackGaEvent("booking_details_viewed", {
+      direction: state.direction ?? undefined,
+      vehicle_type: state.vehicleType ?? undefined,
+      is_round_trip: state.isRoundTrip,
+      value: state.quotedPrice ?? undefined,
+      currency: "EUR",
+    })
+  }, [hydrated, isHero, startedFromHero, currentStep])
+
   function handleContinue() {
     const state = useBookingStore.getState()
     const invalid = getFirstInvalidBookingField(state)
 
     if (invalid) {
+      trackGaEvent("booking_validation_error", {
+        field: invalid.field,
+        direction: state.direction ?? undefined,
+      })
       toast.error(invalid.message)
       dispatchBookingFieldFocus({
         field: invalid.field,
@@ -250,6 +270,13 @@ export function BookingShell({
       return
     }
 
+    trackGaEvent("booking_payment_step", {
+      direction: state.direction ?? undefined,
+      vehicle_type: state.vehicleType ?? undefined,
+      is_round_trip: state.isRoundTrip,
+      value: state.quotedPrice ?? undefined,
+      currency: "EUR",
+    })
     goNext()
   }
 

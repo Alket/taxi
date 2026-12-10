@@ -75,23 +75,27 @@ export function applyGoogleConsentUpdate(
   })
 }
 
-/** Send a GA4 event via gtag (respects Consent Mode v2; no-op on /admin & /driver). */
+/**
+ * Push a custom event to GTM `window.dataLayer` so GTM Custom Event triggers
+ * (GA4 Event tags & Google Ads conversion tags) receive it while respecting
+ * Consent Mode v2. No-op on /admin & /driver.
+ */
 export function trackGaEvent(
   eventName: string,
   params?: Record<string, string | number | boolean | undefined>,
 ) {
   if (typeof window === "undefined") return
   if (isStaffPath(window.location.pathname)) return
-  ensureGtag()
-  if (params) {
-    const clean: Record<string, string | number | boolean> = {}
-    for (const [key, value] of Object.entries(params)) {
-      if (value !== undefined) clean[key] = value
-    }
-    window.gtag?.("event", eventName, clean)
-  } else {
-    window.gtag?.("event", eventName)
+  const payload: Record<string, string | number | boolean> = {
+    event: eventName,
   }
+  if (params) {
+    for (const [key, value] of Object.entries(params)) {
+      if (value !== undefined) payload[key] = value
+    }
+  }
+  window.dataLayer = window.dataLayer || []
+  window.dataLayer.push(payload)
 }
 
 /**
