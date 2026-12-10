@@ -58,7 +58,7 @@ import { trackConversionEvent } from "@/lib/attribution-client"
 import { localePath } from "@/lib/i18n/locales"
 import { useLocale, useT } from "@/lib/i18n/use-locale"
 import { cn } from "@/lib/utils"
-import { useIsMobile } from "@/hooks/use-mobile"
+import { useIsMobile, useIsTouchSheetViewport } from "@/hooks/use-mobile"
 import { useBodyScrollLock, forceUnlockDocumentScroll } from "@/hooks/use-body-scroll-lock"
 import type { ServiceZonePlace } from "@/components/booking/zone-place-select"
 import {
@@ -189,10 +189,10 @@ function Stepper({
       <span className="text-xs font-extrabold tracking-wider text-brand/80 uppercase">
         {label}
       </span>
-      <div className="flex h-11 items-center justify-between rounded-xl border border-border/80 bg-brand-page/40 px-1">
+      <div className="mt-auto flex h-12 items-center justify-between rounded-xl border border-border/80 bg-brand-page/40 px-1">
         <button
           type="button"
-          className="flex size-9 items-center justify-center rounded-lg text-brand transition-colors hover:bg-brand-surface hover:text-brand-accent active:scale-95 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-brand"
+          className="flex size-10 items-center justify-center rounded-lg text-brand touch-manipulation transition-colors hover:bg-brand-surface hover:text-brand-accent active:scale-95 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-brand"
           disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - 1))}
           aria-label={`Decrease ${label}`}
@@ -204,7 +204,7 @@ function Stepper({
         </span>
         <button
           type="button"
-          className="flex size-9 items-center justify-center rounded-lg text-brand transition-colors hover:bg-brand-surface hover:text-brand-accent active:scale-95 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-brand"
+          className="flex size-10 items-center justify-center rounded-lg text-brand touch-manipulation transition-colors hover:bg-brand-surface hover:text-brand-accent active:scale-95 disabled:opacity-35 disabled:hover:bg-transparent disabled:hover:text-brand"
           disabled={value >= max}
           onClick={() => onChange(Math.min(max, value + 1))}
           aria-label={`Increase ${label}`}
@@ -494,9 +494,20 @@ export function HeroBookingCard() {
   }
 
   const isMobile = useIsMobile()
+  const useSheet = useIsTouchSheetViewport()
+
+  // Reset open pickers when viewport crosses mobile/tablet breakpoints (e.g. iPad rotation)
+  // so a sheet or dropdown never pops open unexpectedly in the new orientation.
+  React.useEffect(() => {
+    setFromOpen(false)
+    setToOpen(false)
+    setCalendarOpen(false)
+    setReturnCalendarOpen(false)
+    setPassengersOpen(false)
+  }, [isMobile, useSheet])
 
   async function runSheetTransition(openNext: () => void) {
-    if (!isMobile) {
+    if (!useSheet) {
       openNext()
       return
     }
@@ -519,7 +530,7 @@ export function HeroBookingCard() {
     })
   }
 
-  /** Chain to the other end on mobile, or to the calendar once both are set. */
+  /** Chain to the other end on mobile/touch sheet, or to the calendar once both are set. */
   function afterPlaceSelect(end: "from" | "to") {
     const state = useBookingStore.getState()
     const complete =
@@ -530,7 +541,7 @@ export function HeroBookingCard() {
       openCalendarAfterPlaces()
       return
     }
-    if (!isMobile) return
+    if (!useSheet) return
     void runSheetTransition(() => {
       setFromOpen(end === "to")
       setToOpen(end === "from")
@@ -710,6 +721,11 @@ export function HeroBookingCard() {
   useBodyScrollLock(Boolean(isMobile && passengersOpen))
 
   function openPassengersAfterCalendar() {
+    if (!isMobile) {
+      setCalendarOpen(false)
+      setReturnCalendarOpen(false)
+      return
+    }
     void runSheetTransition(() => {
       setCalendarOpen(false)
       setReturnCalendarOpen(false)
@@ -784,7 +800,7 @@ export function HeroBookingCard() {
             type="button"
             onClick={() => setRoundTrip(false)}
             className={cn(
-              "rounded-full py-2.5 text-sm font-extrabold transition-all duration-200",
+              "rounded-full px-2 py-2.5 text-xs leading-tight font-extrabold touch-manipulation transition-all duration-200 sm:text-sm",
               !isRoundTrip
                 ? "bg-brand-surface text-brand shadow-xs"
                 : "text-brand/80 hover:text-brand",
@@ -796,7 +812,7 @@ export function HeroBookingCard() {
             type="button"
             onClick={() => setRoundTrip(true)}
             className={cn(
-              "rounded-full py-2.5 text-sm font-extrabold transition-all duration-200",
+              "rounded-full px-2 py-2.5 text-xs leading-tight font-extrabold touch-manipulation transition-all duration-200 sm:text-sm",
               isRoundTrip
                 ? "bg-brand-surface text-brand shadow-xs"
                 : "text-brand/80 hover:text-brand",
@@ -847,7 +863,7 @@ export function HeroBookingCard() {
               aria-label={tr("book.swap")}
               title={tr("book.swap")}
               className={cn(
-                "absolute top-1/2 right-3 z-20 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border border-border/90 bg-brand-surface text-brand shadow-xs transition-all duration-200",
+                "absolute top-1/2 right-2.5 z-20 flex size-10 -translate-y-1/2 items-center justify-center rounded-full border border-border/90 bg-brand-surface text-brand shadow-xs touch-manipulation transition-all duration-200",
                 "hover:border-brand-accent/50 hover:bg-brand-page hover:text-brand-accent active:scale-95 disabled:pointer-events-none disabled:opacity-35",
               )}
             >
@@ -900,7 +916,7 @@ export function HeroBookingCard() {
                 <CalendarIcon className="size-4 shrink-0 text-brand-accent" />
                 <span
                   className={cn(
-                    "text-sm font-bold",
+                    "text-base font-bold md:text-sm",
                     pickupDateTime ? "text-brand" : "text-brand/80",
                   )}
                 >
@@ -934,7 +950,7 @@ export function HeroBookingCard() {
                   <CalendarIcon className="size-4 shrink-0 text-brand-accent" />
                   <span
                     className={cn(
-                      "text-sm font-bold",
+                      "text-base font-bold md:text-sm",
                       returnDateTime ? "text-brand" : "text-brand/80",
                     )}
                   >
@@ -948,104 +964,105 @@ export function HeroBookingCard() {
           ) : null}
         </div>
 
-        {isMobile ? (
-          <>
-            <button
-              type="button"
-              onClick={() => setPassengersOpen(true)}
-              className={cn(
-                "mt-4 flex w-full items-center gap-3 rounded-2xl border border-border/90 bg-brand-page/40 px-3.5 py-3.5 text-left touch-manipulation transition-colors hover:bg-brand-page",
-                passengersOpen && "ring-2 ring-inset ring-brand-accent",
-              )}
-            >
-              <UsersIcon className="size-4 shrink-0 text-brand-accent" />
-              <span className="min-w-0 flex-1 text-base font-bold text-[color:var(--brand-ink)]">
-                {passengersLabel}
-              </span>
-              <BriefcaseIcon className="size-4 shrink-0 text-brand/60" />
-            </button>
+        {/* Toggle mobile sheet button vs desktop/tablet steppers via CSS to avoid SSR hydration CLS */}
+        <button
+          type="button"
+          onClick={() => setPassengersOpen(true)}
+          className={cn(
+            "mt-4 flex w-full items-center gap-3 rounded-2xl border border-border/90 bg-brand-page/40 px-3.5 py-3.5 text-left touch-manipulation transition-colors hover:bg-brand-page md:hidden",
+            passengersOpen && "ring-2 ring-inset ring-brand-accent",
+          )}
+        >
+          <UsersIcon className="size-4 shrink-0 text-brand-accent" />
+          <span className="min-w-0 flex-1 text-base font-bold text-[color:var(--brand-ink)]">
+            {passengersLabel}
+          </span>
+          <BriefcaseIcon className="size-4 shrink-0 text-brand/60" />
+        </button>
 
-            <Sheet
-              open={passengersOpen}
-              onOpenChange={(open) => {
-                if (continuing) return
-                setPassengersOpen(open)
-              }}
-            >
-              <SheetContent
-                side="bottom"
-                showCloseButton={!continuing}
-                className="flex h-[100dvh] max-h-[100dvh] flex-col gap-0 rounded-none border-0 bg-brand-surface p-0 text-[color:var(--brand-ink)] data-[side=bottom]:h-[100dvh]"
-              >
-                <SheetHeader className="shrink-0 border-b border-border px-4 py-3 pr-14">
-                  <SheetTitle className="text-base font-bold text-brand">
-                    {tr("book.passengersLuggage")}
-                  </SheetTitle>
-                </SheetHeader>
+        <div className="mt-4 hidden grid-cols-2 gap-3.5 md:grid">
+          <Stepper
+            label={tr("book.passengers")}
+            value={passengerCount}
+            min={1}
+            max={maxPassengers}
+            onChange={(n) => patch({ passengerCount: n })}
+          />
+          <Stepper
+            label={tr("book.luggage")}
+            value={luggageCount}
+            min={0}
+            max={maxLuggage}
+            onChange={(n) => patch({ luggageCount: n })}
+          />
+        </div>
 
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <div className="min-h-0 flex-1 overflow-y-auto px-4 py-5">
-                    <div className="flex flex-col gap-5">
-                      <Stepper
-                        label={tr("book.passengers")}
-                        value={passengerCount}
-                        min={1}
-                        max={maxPassengers}
-                        onChange={(n) => patch({ passengerCount: n })}
-                      />
-                      <Stepper
-                        label={tr("book.luggage")}
-                        value={luggageCount}
-                        min={0}
-                        max={maxLuggage}
-                        onChange={(n) => patch({ luggageCount: n })}
-                      />
-                    </div>
-                  </div>
+        <Sheet
+          open={isMobile && passengersOpen}
+          onOpenChange={(open) => {
+            if (continuing) return
+            setPassengersOpen(open)
+          }}
+        >
+          <SheetContent
+            side="bottom"
+            showCloseButton={!continuing}
+            className="flex h-[100dvh] max-h-[100dvh] flex-col gap-0 rounded-none border-0 bg-brand-surface p-0 text-[color:var(--brand-ink)] data-[side=bottom]:h-[100dvh]"
+          >
+            <SheetHeader className="shrink-0 border-b border-border py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(3.5rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))]">
+              <div className="mx-auto w-full max-w-md">
+                <SheetTitle className="text-base font-bold text-brand">
+                  {tr("book.passengersLuggage")}
+                </SheetTitle>
+              </div>
+            </SheetHeader>
 
-                  <div className="shrink-0 border-t border-border px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-                    <Button
-                      type="button"
-                      size="lg"
-                      className="h-12 w-full rounded-full bg-brand-accent text-base font-extrabold text-white shadow-sm hover:bg-brand-accent-hover active:scale-[0.98]"
-                      disabled={busy}
-                      onClick={() => void onContinue({ fromPassengersSheet: true })}
-                    >
-                      {busy ? (
-                        <>
-                          <Loader2Icon
-                            className="animate-spin"
-                            data-icon="inline-start"
-                          />
-                          {tr("book.continueEllipsis")}
-                        </>
-                      ) : (
-                        tr("book.confirm")
-                      )}
-                    </Button>
-                  </div>
+            <div className="flex min-h-0 flex-1 flex-col">
+              <div className="min-h-0 flex-1 overflow-y-auto py-5 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+                <div className="mx-auto flex w-full max-w-md flex-col gap-5">
+                  <Stepper
+                    label={tr("book.passengers")}
+                    value={passengerCount}
+                    min={1}
+                    max={maxPassengers}
+                    onChange={(n) => patch({ passengerCount: n })}
+                  />
+                  <Stepper
+                    label={tr("book.luggage")}
+                    value={luggageCount}
+                    min={0}
+                    max={maxLuggage}
+                    onChange={(n) => patch({ luggageCount: n })}
+                  />
                 </div>
-              </SheetContent>
-            </Sheet>
-          </>
-        ) : (
-          <div className="mt-4 grid grid-cols-2 gap-3.5">
-            <Stepper
-              label={tr("book.passengers")}
-              value={passengerCount}
-              min={1}
-              max={maxPassengers}
-              onChange={(n) => patch({ passengerCount: n })}
-            />
-            <Stepper
-              label={tr("book.luggage")}
-              value={luggageCount}
-              min={0}
-              max={maxLuggage}
-              onChange={(n) => patch({ luggageCount: n })}
-            />
-          </div>
-        )}
+              </div>
+
+              <div className="shrink-0 border-t border-border py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+                <div className="mx-auto w-full max-w-md">
+                  <Button
+                    type="button"
+                    size="lg"
+                    className="h-12 w-full rounded-full bg-brand-accent text-base font-extrabold text-white shadow-sm hover:bg-brand-accent-hover active:scale-[0.98]"
+                    disabled={busy}
+                    onClick={() => void onContinue({ fromPassengersSheet: true })}
+                  >
+                    {busy ? (
+                      <>
+                        <Loader2Icon
+                          className="animate-spin"
+                          data-icon="inline-start"
+                        />
+                        {tr("book.continueEllipsis")}
+                      </>
+                    ) : (
+                      tr("book.confirm")
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </div>
+          </SheetContent>
+        </Sheet>
 
         {quoteStatus === "uncovered" && (
           <p className="mt-3 text-center text-xs font-semibold text-amber-700">

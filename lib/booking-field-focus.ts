@@ -39,7 +39,13 @@ export function highlightBookingField(
   durationMs = 2500,
 ) {
   if (!el) return
-  el.scrollIntoView({ behavior: "smooth", block: "center" })
+  // Short / landscape tablet viewports leave limited space above the virtual keyboard;
+  // align near the top (respecting scroll-margin-top below the sticky header) instead of center.
+  const block: ScrollLogicalPosition =
+    typeof window !== "undefined" && window.innerHeight < 860
+      ? "start"
+      : "center"
+  el.scrollIntoView({ behavior: "smooth", block })
   el.setAttribute("aria-invalid", "true")
   el.classList.add(...BOOKING_FIELD_HIGHLIGHT_CLASSES)
   window.setTimeout(() => {

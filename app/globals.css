@@ -403,16 +403,20 @@ html.admin:not(.dark) {
     @apply bg-background text-foreground;
   }
 
-  /* Clear sticky marketing header (top-4 + h-20) when jumping to #anchors */
+  /* Clear sticky marketing header (top-4 + h-20) when jumping to #anchors or validation fields */
   .brand-frontend [id] {
     scroll-margin-top: 7rem;
   }
+  .brand-frontend [data-booking-field] {
+    scroll-margin-top: 8rem;
+  }
 
   /*
-   * iOS Safari auto-zooms focused form controls when computed font-size < 16px.
-   * Keep 16px on narrow viewports so focus does not zoom the page.
+   * iOS / iPadOS Safari auto-zooms focused form controls when computed font-size < 16px.
+   * Keep 16px across phones, portrait tablets (< 1024px), and all coarse-pointer touch
+   * devices (including iPads in landscape) so focus never triggers page zoom.
    */
-  @media screen and (max-width: 767px) {
+  @media screen and (max-width: 1023px), (hover: none) and (pointer: coarse) {
     input:not(
       [type="checkbox"],
       [type="radio"],

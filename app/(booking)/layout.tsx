@@ -13,7 +13,7 @@ export default async function BookingLayout({
   return (
     <div className="brand-frontend flex min-h-svh flex-col bg-brand-page font-brand text-brand">
       <MarketingPreloader scope="booking" />
-      <SiteHeader className="pt-4" />
+      <SiteHeader className="pt-2 sm:pt-4" />
       {children}
       <SiteFooter />
       <CookieConsentBanner initialConsent={initialConsent} />

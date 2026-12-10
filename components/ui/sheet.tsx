@@ -67,7 +67,7 @@ function SheetContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-3 right-3 size-10 touch-manipulation sm:size-8"
+                className="absolute top-3 right-3 size-10 touch-manipulation pointer-fine:lg:size-8"
                 size="icon"
               />
             }

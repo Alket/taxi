@@ -137,9 +137,12 @@ export const bookingPassengerEmailSchema = z
 const phoneNationalSchema = z
   .string()
   .trim()
-  .min(6, "Enter a valid phone number.")
-  .max(15, "Phone number is too long.")
-  .regex(/^\d[\d\s-]*$/, "Phone number should contain digits only.")
+  .max(22, "Phone number is too long.")
+  .regex(/^[\d\s().-]+$/, "Phone number should contain digits only.")
+  .refine((value) => {
+    const digits = value.replace(/\D/g, "")
+    return digits.length >= 6 && digits.length <= 15
+  }, "Enter a valid phone number.")
 
 export function createDetailsSchema(options: {
   isRoundTrip: boolean
@@ -190,7 +193,7 @@ export function createDetailsSchema(options: {
       passengerEmail: z.string().trim().max(320),
       passengerNoEmail: z.boolean(),
       passengerPhoneCountryCode: z.string().min(1),
-      passengerPhoneNational: z.string().trim().max(15),
+      passengerPhoneNational: z.string().trim().max(22),
       bookerRelation: bookerRelationSchema.nullable(),
       whatsappOptIn: z.boolean(),
     })
@@ -312,6 +315,45 @@ export function splitPhone(phone: string): {
 export function joinPhone(countryCode: string, national: string) {
   const digits = national.replace(/[^\d]/g, "")
   return `${countryCode}${digits}`
+}
+
+/**
+ * If mobile autofill or paste drops a full international number (e.g. `+44 7700 900123`
+ * or `0044 7700 900123`) into the national phone field, split out the matching dial code
+ * so the country picker updates automatically instead of failing validation.
+ */
+export function extractInternationalPhone(raw: string): {
+  countryCode: string
+  national: string
+} | null {
+  if (raw.length > 64) return null
+  const trimmed = raw.trim()
+  const normalized = trimmed.startsWith("00")
+    ? `+${trimmed.slice(2)}`
+    : trimmed
+  if (!normalized.startsWith("+")) return null
+
+  const compact = `+${normalized.slice(1).replace(/[^\d]/g, "")}`
+  const options = [...getPhoneCountryOptions()].sort(
+    (a, b) => b.code.length - a.code.length,
+  )
+  const match = options.find((entry) => compact.startsWith(entry.code))
+  if (!match) return null
+
+  const digitsAfterCode = compact.slice(match.code.length)
+  // Only split once we have an actual pasted/autofilled number, not a partial prefix being typed.
+  if (digitsAfterCode.length < 6) return null
+
+  const rawAfterPrefix = normalized
+    .slice(1)
+    .replace(/^[\s().-]*/, "")
+    .slice(match.code.length - 1)
+    .replace(/^[\s().-]+/, "")
+  const national =
+    rawAfterPrefix.replace(/[^\d]/g, "") === digitsAfterCode
+      ? rawAfterPrefix
+      : digitsAfterCode
+  return { countryCode: match.code, national }
 }
 
 export function toLocalInputValue(iso: string | null) {

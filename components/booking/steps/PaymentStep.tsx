@@ -242,7 +242,7 @@ function Recap() {
           <p className="text-[11px] font-extrabold tracking-[0.14em] text-brand-accent uppercase">
             {tr("book.tripRecap")}
           </p>
-          <p className="mt-1.5 truncate text-sm font-extrabold text-brand">
+          <p className="mt-1.5 line-clamp-2 text-sm leading-snug font-extrabold text-brand">
             {routePreview}
           </p>
           {pickupPreview ? (
@@ -434,7 +434,7 @@ function PaymentMethodChooser({
               disabled={disabled}
               onClick={() => onChange(method.id)}
               className={cn(
-                "group relative flex w-full items-center gap-3.5 rounded-2xl border px-4 py-3.5 text-left transition-all duration-200",
+                "group relative flex w-full items-center gap-3 rounded-2xl border px-3 py-3 text-left touch-manipulation transition-all duration-200 sm:gap-3.5 sm:px-4 sm:py-3.5",
                 active
                   ? "border-brand-accent bg-gradient-to-r from-brand-accent/[0.08] to-transparent shadow-[0_0_0_1px_var(--brand-accent)]"
                   : "border-border bg-brand-surface hover:border-brand-accent/40 hover:bg-muted/40",
@@ -455,7 +455,7 @@ function PaymentMethodChooser({
 
               <span
                 className={cn(
-                  "flex size-11 shrink-0 items-center justify-center rounded-xl transition-colors",
+                  "flex size-9 shrink-0 items-center justify-center rounded-xl transition-colors sm:size-11",
                   active
                     ? "bg-brand-accent text-white"
                     : "bg-brand-page text-brand group-hover:bg-brand-accent/10 group-hover:text-brand-accent",

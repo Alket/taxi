@@ -102,7 +102,7 @@ export function BookingHeaderBenefits() {
           ))}
         </div>
 
-        <div className="mt-3 flex items-center justify-center gap-1.5">
+        <div className="mt-1 flex items-center justify-center">
           {benefits.map((benefit, index) => {
             const isActive = index === active
             return (
@@ -112,28 +112,32 @@ export function BookingHeaderBenefits() {
                 aria-label={`Show benefit ${index + 1}`}
                 aria-current={isActive ? "true" : undefined}
                 onClick={() => goTo(index)}
-                className={cn(
-                  "h-1.5 rounded-full transition-all duration-300 touch-manipulation",
-                  isActive ? "w-5" : "w-1.5",
-                )}
-                style={{
-                  backgroundColor: isActive
-                    ? "var(--brand-accent)"
-                    : "var(--brand-ink)",
-                  opacity: isActive ? 1 : 0.35,
-                }}
-              />
+                className="flex min-h-8 min-w-8 items-center justify-center p-2 touch-manipulation"
+              >
+                <span
+                  className={cn(
+                    "block h-1.5 rounded-full transition-all duration-300",
+                    isActive ? "w-5" : "w-1.5",
+                  )}
+                  style={{
+                    backgroundColor: isActive
+                      ? "var(--brand-accent)"
+                      : "var(--brand-ink)",
+                    opacity: isActive ? 1 : 0.35,
+                  }}
+                />
+              </button>
             )
           })}
         </div>
       </div>
 
       {/* Desktop / tablet grid */}
-      <div className="hidden rounded-2xl border border-border/80 bg-brand-surface p-4 text-brand shadow-xs sm:block md:p-5">
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 md:gap-8">
+      <div className="hidden rounded-2xl border border-border/80 bg-brand-surface p-3.5 text-brand shadow-xs sm:block md:p-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 md:gap-6">
           {benefits.map(({ icon: Icon, title, description }) => (
             <div key={title} className="flex items-center gap-3">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-accent/10 text-brand-accent sm:size-11">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand-accent/10 text-brand-accent">
                 <Icon className="size-5" strokeWidth={2} />
               </div>
               <div className="min-w-0">

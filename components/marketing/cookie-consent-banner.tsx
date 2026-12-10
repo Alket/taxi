@@ -140,7 +140,7 @@ export function CookieConsentBanner({
       aria-describedby="cookie-consent-desc"
     >
       <MarketingContainer>
-        <div className="rounded-2xl border border-border bg-brand-surface p-3.5 shadow-[0_-8px_40px_rgba(15,23,42,0.12)] sm:rounded-3xl sm:p-6">
+        <div className="max-h-[85dvh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-brand-surface p-3.5 shadow-[0_-8px_40px_rgba(15,23,42,0.12)] sm:rounded-3xl sm:p-6">
           <div className="flex flex-col gap-3 sm:gap-4 lg:flex-row lg:items-start lg:justify-between lg:gap-8">
             <div className="min-w-0 flex-1">
               <p

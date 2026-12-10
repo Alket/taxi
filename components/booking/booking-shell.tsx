@@ -39,6 +39,7 @@ import { BookingStepIndicator } from "@/components/booking/booking-step-indicato
 import {
   BookingSummaryContent,
   BookingSummaryPanel,
+  SummaryEditDialog,
 } from "@/components/booking/booking-summary-panel"
 import { RouteStep } from "@/components/booking/steps/RouteStep"
 import { DetailsStep } from "@/components/booking/steps/DetailsStep"
@@ -54,9 +55,11 @@ import { dispatchBookingFieldFocus } from "@/lib/booking-field-focus"
 function MobileSummaryBar({
   open,
   onOpenChange,
+  onEditTrip,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
+  onEditTrip: () => void
 }) {
   const tr = useT()
   const quotedPrice = useBookingStore((s) => s.quotedPrice)
@@ -88,7 +91,7 @@ function MobileSummaryBar({
     basePrice == null ? null : Number((basePrice + seatAddon).toFixed(2))
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md supports-backdrop-filter:bg-background/80 md:hidden">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 pt-3 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur-md supports-backdrop-filter:bg-background/80 lg:hidden">
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetTrigger
           render={
@@ -123,15 +126,24 @@ function MobileSummaryBar({
         </SheetTrigger>
         <SheetContent
           side="bottom"
-          className="max-h-[min(85vh,40rem)] gap-0 rounded-t-3xl pb-[env(safe-area-inset-bottom)]"
+          className="max-h-[min(85dvh,42rem)] gap-0 rounded-t-3xl pb-[env(safe-area-inset-bottom)]"
         >
           <SheetHeader className="border-b border-border/80 pb-3 text-left">
-            <SheetTitle className="font-brand font-extrabold text-brand">
-              {tr("book.tripSummary")}
-            </SheetTitle>
+            <div className="mx-auto w-full max-w-2xl">
+              <SheetTitle className="font-brand font-extrabold text-brand">
+                {tr("book.tripSummary")}
+              </SheetTitle>
+            </div>
           </SheetHeader>
           <div className="overflow-y-auto overscroll-contain p-4">
-            <BookingSummaryContent />
+            <div className="mx-auto w-full max-w-2xl">
+              <BookingSummaryContent
+                onEditClick={() => {
+                  onOpenChange(false)
+                  window.setTimeout(onEditTrip, 220)
+                }}
+              />
+            </div>
           </div>
         </SheetContent>
       </Sheet>
@@ -150,6 +162,7 @@ export function BookingShell({
   const tr = useT()
   const [hydrated, setHydrated] = React.useState(false)
   const [summaryOpen, setSummaryOpen] = React.useState(false)
+  const [editTripOpen, setEditTripOpen] = React.useState(false)
   const isHero = variant === "hero"
   const startedFromHero = useBookingStore((s) => s.startedFromHero)
 
@@ -260,17 +273,17 @@ export function BookingShell({
     <div
       className={
         isHero
-          ? "flex w-full flex-col gap-4 pb-24 md:pb-0"
+          ? "flex w-full flex-col gap-4 pb-24 lg:pb-0"
           : cn(
             MARKETING_CONTAINER,
-            "flex flex-col gap-6 py-6 pb-28 md:pb-10",
+            "flex flex-col gap-5 py-4 pb-28 sm:py-6 lg:gap-6 lg:py-6 lg:pb-10",
           )
       }
     >
       {leaveDialog}
 
       {!isHero && (
-        <header className="flex flex-col gap-6 pt-6 sm:pt-8 md:pt-10">
+        <header className="flex flex-col gap-4 pt-3 sm:pt-5 lg:gap-5 lg:pt-6">
           <BookingStepIndicator />
           <BookingHeaderBenefits />
         </header>
@@ -280,7 +293,7 @@ export function BookingShell({
         className={
           isHero
             ? "grid gap-4 lg:grid-cols-[minmax(0,1fr)_16rem]"
-            : "grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]"
+            : "grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]"
         }
       >
         <section className="flex min-w-0 flex-col gap-4 md:gap-6">
@@ -288,7 +301,7 @@ export function BookingShell({
             className={
               isHero
                 ? "rounded-2xl border border-black/5 bg-brand-surface p-4 text-brand shadow-sm sm:p-5"
-                : "rounded-2xl border border-border/80 bg-brand-surface p-6 shadow-xs sm:p-8"
+                : "rounded-2xl border border-border/80 bg-brand-surface p-4 shadow-xs sm:p-8"
             }
           >
             {!isHero && (
@@ -297,7 +310,7 @@ export function BookingShell({
                   <button
                     type="button"
                     onClick={goPrev}
-                    className="mb-3 inline-flex items-center gap-1.5 text-sm font-bold text-muted-foreground transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent rounded-sm"
+                    className="mb-2 -ml-2 inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 py-2 text-sm font-bold text-muted-foreground touch-manipulation transition-colors hover:bg-muted/60 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent"
                   >
                     <ChevronLeftIcon className="size-4" />
                     {tr("book.backToDetails")}
@@ -311,7 +324,7 @@ export function BookingShell({
 
             {currentStep === 1 ? (
               <div className="flex flex-col gap-10">
-                <RouteStep />
+                <RouteStep onEditTrip={() => setEditTripOpen(true)} />
                 <div className={startedFromHero ? undefined : "border-t border-border/80 pt-8"}>
                   {!startedFromHero && (
                     <h3 className="mb-6 font-brand text-lg font-bold tracking-tight text-brand md:text-xl">
@@ -351,14 +364,20 @@ export function BookingShell({
           )}
         </section>
 
-        <div className={isHero ? "hidden lg:block" : "hidden md:block"}>
+        <div className="hidden lg:block">
           <BookingSummaryPanel
             className={isHero ? "border-black/5 bg-brand-surface shadow-sm" : undefined}
+            onEditClick={() => setEditTripOpen(true)}
           />
         </div>
       </div>
 
-      <MobileSummaryBar open={summaryOpen} onOpenChange={setSummaryOpen} />
+      <MobileSummaryBar
+        open={summaryOpen}
+        onOpenChange={setSummaryOpen}
+        onEditTrip={() => setEditTripOpen(true)}
+      />
+      <SummaryEditDialog open={editTripOpen} onOpenChange={setEditTripOpen} />
     </div>
   )
 }

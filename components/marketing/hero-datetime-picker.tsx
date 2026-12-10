@@ -1,12 +1,13 @@
 "use client"
 
 import * as React from "react"
+import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
 } from "lucide-react"
 
-import { useIsMobile } from "@/hooks/use-mobile"
+import { useIsTouchSheetViewport } from "@/hooks/use-mobile"
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock"
 import {
   earliestPickupAt,
@@ -236,88 +237,24 @@ function CalendarPanel({
 
   const sheet = layout === "sheet"
   const timeSelectClass = cn(
-    "h-10 rounded-lg border bg-muted px-2 text-base font-bold text-brand outline-none sm:h-8 md:text-xs",
+    "h-11 rounded-lg border bg-muted px-2.5 text-base font-bold text-brand outline-none touch-manipulation pointer-fine:lg:h-9 pointer-fine:lg:text-sm",
     timeError
       ? "border-red-500 focus:border-red-500"
       : "border-border focus:border-brand-accent",
   )
 
-  return (
-    <div className={cn(sheet && "flex min-h-0 flex-1 flex-col")}>
-      <div className={cn("mb-4 flex items-center justify-between", sheet && "shrink-0")}>
-        <button
-          type="button"
-          className="flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground touch-manipulation hover:bg-muted hover:text-brand sm:size-7"
-          onClick={() => setView(new Date(year, month - 1, 1))}
-          aria-label="Previous month"
-        >
-          <ChevronLeftIcon className="size-4 sm:size-3.5" />
-        </button>
-        <p className="text-[13px] font-bold tracking-wide text-brand uppercase">
-          {monthLabel}
-        </p>
-        <button
-          type="button"
-          className="flex size-9 items-center justify-center rounded-full border border-border text-muted-foreground touch-manipulation hover:bg-muted hover:text-brand sm:size-7"
-          onClick={() => setView(new Date(year, month + 1, 1))}
-          aria-label="Next month"
-        >
-          <ChevronRightIcon className="size-4 sm:size-3.5" />
-        </button>
-      </div>
-
-      <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-        {weekdays.map((d, idx) => (
-          <div key={`${d}-${idx}`} className="py-1">
-            {d}
-          </div>
-        ))}
-      </div>
-
-      <div className={cn("mt-1 grid grid-cols-7 gap-0.5", sheet && "gap-1")}>
-        {cells.map((day, idx) => {
-          if (day == null) {
-            return <div key={`e-${idx}`} className="aspect-square" />
-          }
-          const date = new Date(year, month, day)
-          const disabled = date < today
-          const selected = sameDay(date, selectedDay)
-          return (
-            <button
-              key={day}
-              type="button"
-              disabled={disabled}
-              onClick={() => {
-                setSelectedDay(startOfDay(date))
-                setHour(null)
-                setMinute(null)
-                setTimeError(null)
-              }}
-              className={cn(
-                "flex aspect-square items-center justify-center rounded-full font-semibold transition-all touch-manipulation",
-                sheet ? "text-base" : "text-xs",
-                disabled && "cursor-not-allowed text-muted-foreground/40",
-                !disabled &&
-                  !selected &&
-                  "text-brand hover:bg-muted hover:text-brand",
-                selected && "bg-brand-accent text-white shadow-sm",
-              )}
-            >
-              {day}
-            </button>
-          )
-        })}
-      </div>
-
+  const timeAndConfirm = (
+    <>
       <div
         className={cn(
-          "mt-5 flex items-center justify-between border-t border-border pt-4",
-          sheet && "mt-auto shrink-0",
+          "flex items-center justify-between",
+          !sheet && "mt-4 border-t border-border pt-3.5",
         )}
       >
         <span className="text-sm font-bold text-brand">{tr("book.time")}</span>
         <div className="flex items-center gap-1.5">
           <select
+            aria-label="Hour"
             aria-invalid={Boolean(timeError)}
             className={timeSelectClass}
             value={hour ?? ""}
@@ -329,7 +266,7 @@ function CalendarPanel({
             }}
           >
             <option value="" disabled>
-              --
+              HH
             </option>
             {hours.map((h) => (
               <option key={h} value={h}>
@@ -339,6 +276,7 @@ function CalendarPanel({
           </select>
           <span className="font-bold text-muted-foreground">:</span>
           <select
+            aria-label="Minute"
             aria-invalid={Boolean(timeError)}
             className={timeSelectClass}
             value={minute ?? ""}
@@ -349,7 +287,7 @@ function CalendarPanel({
             }}
           >
             <option value="" disabled>
-              --
+              MM
             </option>
             {minutes.map((m) => (
               <option key={m} value={m}>
@@ -371,7 +309,7 @@ function CalendarPanel({
       <Button
         type="button"
         className={cn(
-          "mt-3 w-full rounded-xl bg-brand-accent text-sm font-bold text-white shadow-sm transition-all hover:bg-brand-accent-hover",
+          "mt-3 w-full rounded-xl bg-brand-accent text-sm font-bold text-white shadow-sm touch-manipulation transition-all hover:bg-brand-accent-hover",
           sheet ? "h-12 shrink-0 text-base" : "h-11",
         )}
         onClick={confirm}
@@ -379,6 +317,95 @@ function CalendarPanel({
       >
         {tr("book.confirm")}
       </Button>
+    </>
+  )
+
+  const monthAndGrid = (
+    <>
+      <div className={cn("mb-3 flex items-center justify-between", sheet && "shrink-0")}>
+        <button
+          type="button"
+          className="flex size-10 items-center justify-center rounded-full border border-border text-muted-foreground touch-manipulation hover:bg-muted hover:text-brand pointer-fine:lg:size-8"
+          onClick={() => setView(new Date(year, month - 1, 1))}
+          aria-label="Previous month"
+        >
+          <ChevronLeftIcon className="size-4" />
+        </button>
+        <p className="text-[13px] font-bold tracking-wide text-brand uppercase">
+          {monthLabel}
+        </p>
+        <button
+          type="button"
+          className="flex size-10 items-center justify-center rounded-full border border-border text-muted-foreground touch-manipulation hover:bg-muted hover:text-brand pointer-fine:lg:size-8"
+          onClick={() => setView(new Date(year, month + 1, 1))}
+          aria-label="Next month"
+        >
+          <ChevronRightIcon className="size-4" />
+        </button>
+      </div>
+
+      <div className="grid grid-cols-7 gap-0.5 text-center text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
+        {weekdays.map((d, idx) => (
+          <div key={`${d}-${idx}`} className="py-1">
+            {d}
+          </div>
+        ))}
+      </div>
+
+      <div className={cn("mt-1 grid grid-cols-7 gap-0.5", sheet && "gap-1")}>
+        {cells.map((day, idx) => {
+          if (day == null) {
+            return <div key={`e-${idx}`} className={sheet ? "h-10 sm:h-11" : "h-9"} />
+          }
+          const date = new Date(year, month, day)
+          const disabled = date < today
+          const selected = sameDay(date, selectedDay)
+          return (
+            <button
+              key={day}
+              type="button"
+              disabled={disabled}
+              onClick={() => {
+                setSelectedDay(startOfDay(date))
+                setHour(null)
+                setMinute(null)
+                setTimeError(null)
+              }}
+              className={cn(
+                "mx-auto flex items-center justify-center rounded-full font-semibold transition-all touch-manipulation",
+                sheet ? "size-10 text-base sm:size-11" : "size-9 text-xs",
+                disabled && "cursor-not-allowed text-muted-foreground/40",
+                !disabled &&
+                  !selected &&
+                  "text-brand hover:bg-muted hover:text-brand",
+                selected && "bg-brand-accent text-white shadow-sm",
+              )}
+            >
+              {day}
+            </button>
+          )
+        })}
+      </div>
+    </>
+  )
+
+  if (sheet) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+          <div className="mx-auto w-full max-w-md">{monthAndGrid}</div>
+        </div>
+        <div className="shrink-0 border-t border-border bg-brand-surface pt-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="mx-auto w-full max-w-md">{timeAndConfirm}</div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div>
+      {monthAndGrid}
+      {timeAndConfirm}
     </div>
   )
 }
@@ -395,8 +422,14 @@ export function HeroDateTimePicker({
   variant = "hero",
 }: HeroDateTimePickerProps) {
   const tr = useT()
-  const isMobile = useIsMobile()
-  useBodyScrollLock(isMobile && open && !inDialog)
+  const useSheet = useIsTouchSheetViewport()
+  const anchorRef = React.useRef<HTMLDivElement>(null)
+  const openedAtRef = React.useRef(0)
+  useBodyScrollLock(useSheet && open && !inDialog)
+
+  React.useEffect(() => {
+    if (open) openedAtRef.current = performance.now()
+  }, [open])
 
   const earliest = React.useMemo(() => {
     const lead = earliestPickupAt()
@@ -431,7 +464,7 @@ export function HeroDateTimePicker({
     )
   }
 
-  if (isMobile) {
+  if (useSheet) {
     return (
       <div className="relative">
         {trigger}
@@ -441,12 +474,14 @@ export function HeroDateTimePicker({
             showCloseButton
             className="flex h-[100dvh] max-h-[100dvh] flex-col gap-0 rounded-none border-0 bg-brand-surface p-0 text-[color:var(--brand-ink)] data-[side=bottom]:h-[100dvh]"
           >
-            <SheetHeader className="shrink-0 border-b border-border px-4 py-3 pr-14">
-              <SheetTitle className="text-base font-bold text-brand">
-                {tr("myBooking.pickupDateTime")}
-              </SheetTitle>
+            <SheetHeader className="shrink-0 border-b border-border py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(3.5rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))]">
+              <div className="mx-auto w-full max-w-md">
+                <SheetTitle className="text-base font-bold text-brand">
+                  {tr("myBooking.pickupDateTime")}
+                </SheetTitle>
+              </div>
             </SheetHeader>
-            <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               <CalendarPanel
                 value={value}
                 onChange={onChange}
@@ -464,28 +499,53 @@ export function HeroDateTimePicker({
   }
 
   return (
-    <div className="relative">
+    <div
+      ref={anchorRef}
+      className="relative"
+      onClickCapture={(event) => {
+        if (!open) return
+        if (performance.now() - openedAtRef.current < 200) return
+        event.stopPropagation()
+        onOpenChange(false)
+      }}
+    >
       {trigger}
-      {open && (
-        <>
-          <button
-            type="button"
-            className="fixed inset-0 z-[200] cursor-default"
-            aria-label="Close date picker"
-            onClick={() => onOpenChange(false)}
-          />
-          <div
-            className={cn(
-              "absolute top-[calc(100%+0.5rem)] left-0 z-[210] rounded-2xl border border-border bg-brand-surface p-4 shadow-[0_20px_60px_rgba(0,0,0,0.2)]",
-              variant === "compact"
-                ? "w-[min(100%,18.5rem)]"
-                : "w-full",
-            )}
+      <PopoverPrimitive.Root
+        open={open}
+        onOpenChange={(next, details) => {
+          if (!next && details.reason === "outside-press") {
+            if (performance.now() - openedAtRef.current < 200) return
+            const target = details.event?.target
+            if (target instanceof Node && anchorRef.current?.contains(target)) {
+              return
+            }
+          }
+          onOpenChange(next)
+        }}
+      >
+        <PopoverPrimitive.Portal>
+          <PopoverPrimitive.Positioner
+            anchor={anchorRef}
+            side="bottom"
+            align="start"
+            sideOffset={8}
+            collisionPadding={12}
+            className="isolate z-[210]"
           >
-            {calendar}
-          </div>
-        </>
-      )}
+            <PopoverPrimitive.Popup
+              className={cn(
+                "brand-frontend max-h-[min(calc(100dvh-1.5rem),var(--available-height))] origin-(--transform-origin) overflow-y-auto overscroll-contain rounded-2xl border border-border bg-brand-surface p-4 text-[color:var(--brand-ink)] shadow-[0_20px_60px_rgba(0,0,0,0.2)] outline-none",
+                "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 duration-100",
+                variant === "compact"
+                  ? "w-[min(18.5rem,calc(100vw-1.5rem))]"
+                  : "w-[min(var(--anchor-width),24rem,calc(100vw-1.5rem))] min-w-[min(18.5rem,calc(100vw-1.5rem))]",
+              )}
+            >
+              {calendar}
+            </PopoverPrimitive.Popup>
+          </PopoverPrimitive.Positioner>
+        </PopoverPrimitive.Portal>
+      </PopoverPrimitive.Root>
     </div>
   )
 }

@@ -9,6 +9,7 @@ import { MinusIcon, PlusIcon } from "lucide-react"
 import { fetcher } from "@/lib/api"
 import {
   createDetailsSchema,
+  extractInternationalPhone,
   joinPhone,
   normalizeFlightNumber,
   splitPhone,
@@ -56,27 +57,27 @@ function SeatStepper({
   onChange: (next: number) => void
 }) {
   return (
-    <div className="flex h-9 items-center rounded-md border border-border">
+    <div className="flex h-11 items-center rounded-lg border border-border">
       <button
         type="button"
-        className="flex size-9 items-center justify-center text-brand transition-colors hover:bg-muted disabled:opacity-40"
+        className="flex size-11 items-center justify-center text-brand touch-manipulation transition-colors hover:bg-muted disabled:opacity-40"
         disabled={value <= 0}
         onClick={() => onChange(Math.max(0, value - 1))}
         aria-label={`Decrease ${label}`}
       >
-        <MinusIcon className="size-3.5" />
+        <MinusIcon className="size-4" />
       </button>
-      <span className="min-w-6 text-center text-sm font-bold tabular-nums text-brand">
+      <span className="min-w-7 text-center text-sm font-bold tabular-nums text-brand">
         {value}
       </span>
       <button
         type="button"
-        className="flex size-9 items-center justify-center text-brand transition-colors hover:bg-muted disabled:opacity-40"
+        className="flex size-11 items-center justify-center text-brand touch-manipulation transition-colors hover:bg-muted disabled:opacity-40"
         disabled={value >= 4}
         onClick={() => onChange(Math.min(4, value + 1))}
         aria-label={`Increase ${label}`}
       >
-        <PlusIcon className="size-3.5" />
+        <PlusIcon className="size-4" />
       </button>
     </div>
   )
@@ -97,7 +98,7 @@ function CheckboxText({
       type="button"
       className={
         className ??
-        "min-w-0 flex-1 cursor-pointer text-left text-sm font-bold text-brand"
+        "min-w-0 flex-1 cursor-pointer py-1.5 text-left text-sm font-bold text-brand touch-manipulation"
       }
       onClick={onToggle}
     >
@@ -121,7 +122,7 @@ function RadioText({
       type="button"
       className={
         className ??
-        "min-w-0 flex-1 cursor-pointer text-left text-sm font-bold text-brand"
+        "min-w-0 flex-1 cursor-pointer py-1.5 text-left text-sm font-bold text-brand touch-manipulation"
       }
       onMouseDown={(e) => e.preventDefault()}
       onClick={onSelect}
@@ -349,6 +350,11 @@ export function DetailsStep() {
         <Input
           id="flightNumber"
           placeholder={tr("book.enterFlightNumber")}
+          autoCapitalize="characters"
+          autoCorrect="off"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="next"
           aria-required={requireFlightNumber || undefined}
           aria-invalid={errors.flightNumber ? true : undefined}
           className="h-12 border-border shadow-none transition-all focus:border-brand-accent focus:ring-0"
@@ -414,6 +420,9 @@ export function DetailsStep() {
             <Input
               id="passengerName"
               placeholder={tr("book.enterPassengerName")}
+              autoComplete="off"
+              autoCapitalize="words"
+              enterKeyHint="next"
               aria-invalid={errors.passengerName ? true : undefined}
               className="h-12 border-border shadow-none transition-all focus:border-brand-accent focus:ring-0"
               {...register("passengerName")}
@@ -434,6 +443,12 @@ export function DetailsStep() {
             <Input
               id="passengerEmail"
               type="email"
+              inputMode="email"
+              autoComplete="off"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
               placeholder={tr("book.enterPassengerEmail")}
               disabled={watchedPassengerNoEmail}
               aria-invalid={errors.passengerEmail ? true : undefined}
@@ -461,7 +476,7 @@ export function DetailsStep() {
                           clearErrors("passengerEmail")
                         }
                       }}
-                      className="mt-0.5 border-border data-checked:border-brand-accent data-checked:bg-brand-accent"
+                      className="mt-2 border-border data-checked:border-brand-accent data-checked:bg-brand-accent"
                     />
                     <CheckboxText
                       onToggle={() => {
@@ -474,7 +489,7 @@ export function DetailsStep() {
                           clearErrors("passengerEmail")
                         }
                       }}
-                      className="min-w-0 flex-1 cursor-pointer text-left text-sm font-semibold text-brand"
+                      className="min-w-0 flex-1 cursor-pointer py-1.5 text-left text-sm font-semibold text-brand touch-manipulation"
                     >
                       {tr("book.passengerNoEmail")}
                     </CheckboxText>
@@ -509,6 +524,9 @@ export function DetailsStep() {
               <Input
                 id="passengerPhone"
                 type="tel"
+                inputMode="tel"
+                autoComplete="off"
+                enterKeyHint="next"
                 placeholder="e.g. 66 123 4567"
                 aria-invalid={
                   errors.passengerPhoneCountryCode ||
@@ -517,7 +535,21 @@ export function DetailsStep() {
                     : undefined
                 }
                 className="h-12 flex-1 border-border shadow-none transition-all focus:border-brand-accent focus:ring-0"
-                {...register("passengerPhoneNational")}
+                {...register("passengerPhoneNational", {
+                  onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                    const extracted = extractInternationalPhone(e.target.value)
+                    if (!extracted) return
+                    setValue(
+                      "passengerPhoneCountryCode",
+                      extracted.countryCode,
+                      { shouldDirty: true, shouldValidate: true },
+                    )
+                    setValue("passengerPhoneNational", extracted.national, {
+                      shouldDirty: true,
+                      shouldValidate: true,
+                    })
+                  },
+                })}
               />
             </div>
             <FieldError
@@ -555,7 +587,7 @@ export function DetailsStep() {
                         onMouseDown={(e) => e.preventDefault()}
                       />
                       <RadioText
-                        className="min-w-0 flex-1 cursor-pointer text-left text-sm font-semibold text-brand"
+                        className="min-w-0 flex-1 cursor-pointer py-1.5 text-left text-sm font-semibold text-brand touch-manipulation"
                         onSelect={() => field.onChange(value)}
                       >
                         {tr(`book.relation.${value}` as const)}
@@ -586,6 +618,9 @@ export function DetailsStep() {
           </Label>
           <Input
             id="name"
+            autoComplete="name"
+            autoCapitalize="words"
+            enterKeyHint="next"
             placeholder={tr("book.enterFullName")}
             aria-invalid={errors.name ? true : undefined}
             className="h-12 border-border shadow-none transition-all focus:border-brand-accent focus:ring-0"
@@ -601,6 +636,12 @@ export function DetailsStep() {
           <Input
             id="email"
             type="email"
+            inputMode="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="next"
             placeholder={tr("book.enterEmail")}
             aria-invalid={errors.email ? true : undefined}
             className="h-12 border-border shadow-none transition-all focus:border-brand-accent focus:ring-0"
@@ -627,6 +668,9 @@ export function DetailsStep() {
             <Input
               id="phone"
               type="tel"
+              inputMode="tel"
+              autoComplete="tel-national"
+              enterKeyHint="done"
               placeholder="e.g. 66 123 4567"
               aria-invalid={
                 errors.phoneCountryCode || errors.phoneNational
@@ -634,7 +678,20 @@ export function DetailsStep() {
                   : undefined
               }
               className="h-12 flex-1 border-border shadow-none transition-all focus:border-brand-accent focus:ring-0"
-              {...register("phoneNational")}
+              {...register("phoneNational", {
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                  const extracted = extractInternationalPhone(e.target.value)
+                  if (!extracted) return
+                  setValue("phoneCountryCode", extracted.countryCode, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                  setValue("phoneNational", extracted.national, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                },
+              })}
             />
           </div>
           <FieldError
@@ -679,7 +736,7 @@ export function DetailsStep() {
                   onCheckedChange={(checked) =>
                     field.onChange(Boolean(checked))
                   }
-                  className="mt-1 border-border data-checked:border-brand-accent data-checked:bg-brand-accent"
+                  className="mt-2 border-border data-checked:border-brand-accent data-checked:bg-brand-accent"
                 />
                 <CheckboxText
                   onToggle={() => field.onChange(!field.value)}
@@ -706,7 +763,7 @@ export function DetailsStep() {
                   })
                 }
               }}
-              className="mt-1 border-border data-checked:border-brand-accent data-checked:bg-brand-accent"
+              className="mt-2 border-border data-checked:border-brand-accent data-checked:bg-brand-accent"
             />
             <CheckboxText
               onToggle={() => {
@@ -768,7 +825,7 @@ export function DetailsStep() {
                 setNotesEnabled(enabled)
                 if (!enabled) patch({ driverNotes: "" })
               }}
-              className="mt-1 border-border data-checked:border-brand-accent data-checked:bg-brand-accent"
+              className="mt-2 border-border data-checked:border-brand-accent data-checked:bg-brand-accent"
             />
             <CheckboxText
               onToggle={() => {
@@ -791,7 +848,7 @@ export function DetailsStep() {
                 }
                 placeholder={tr("book.driverNotesPlaceholder")}
                 rows={3}
-                className="min-h-24 resize-y text-sm font-semibold text-brand placeholder:font-semibold"
+                className="min-h-24 resize-y text-base font-semibold text-brand placeholder:font-semibold lg:text-sm"
               />
               <p className="text-xs font-semibold text-muted-foreground">
                 {driverNotes.length}/500

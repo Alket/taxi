@@ -3,7 +3,7 @@
 import * as React from "react"
 import useSWR from "swr"
 import { useSearchParams } from "next/navigation"
-import { ArrowRightIcon, ArrowUpDownIcon, CalendarIcon } from "lucide-react"
+import { ArrowRightIcon, ArrowUpDownIcon, CalendarIcon, PencilIcon } from "lucide-react"
 
 import { fetcher } from "@/lib/api"
 import type { AirportWithCoords } from "@/lib/airports"
@@ -87,7 +87,11 @@ async function fetchVehicleQuote(body: {
   return data as QuoteResponse
 }
 
-export function RouteStep() {
+export function RouteStep({
+  onEditTrip,
+}: {
+  onEditTrip?: () => void
+} = {}) {
   const tr = useT()
   const searchParams = useSearchParams()
   const direction = useBookingStore((s) => s.direction)
@@ -449,7 +453,7 @@ export function RouteStep() {
   return (
     <div className="flex flex-col gap-6">
       {heroRouteLabels && (heroRouteLabels.from || heroRouteLabels.to) && (
-        <div className="flex items-center gap-3 rounded-lg border bg-muted/20 px-3 py-3">
+        <div className="flex items-center gap-2.5 rounded-xl border bg-muted/20 px-3 py-3 sm:gap-3">
           <div className="min-w-0 flex-1">
             <p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
               {tr("book.fromLabel")}
@@ -467,15 +471,36 @@ export function RouteStep() {
               {heroRouteLabels.to || "—"}
             </p>
           </div>
+          {onEditTrip ? (
+            <button
+              type="button"
+              onClick={onEditTrip}
+              className="inline-flex min-h-9 shrink-0 items-center gap-1 rounded-full border border-border bg-brand-surface px-3 py-1.5 text-xs font-bold text-brand shadow-2xs touch-manipulation transition-colors hover:border-brand-accent/40 hover:text-brand-accent lg:hidden"
+            >
+              <PencilIcon className="size-3" strokeWidth={2.5} />
+              <span>{tr("book.edit")}</span>
+            </button>
+          ) : null}
         </div>
       )}
 
       {startedFromHero && !selectedZoneId && (
         <div
           data-booking-field="destination"
-          className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-3 text-sm text-brand"
+          className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-3 text-sm text-brand"
         >
-          Destination missing — go back to the homepage to choose your route.
+          <span>Destination missing — choose your route to continue.</span>
+          {onEditTrip ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="shrink-0 touch-manipulation"
+              onClick={onEditTrip}
+            >
+              {tr("book.edit")}
+            </Button>
+          ) : null}
         </div>
       )}
 
@@ -484,9 +509,20 @@ export function RouteStep() {
         (!pickupDateTime || isPickupTooSoon(pickupDateTime)) && (
           <div
             data-booking-field="pickupDateTime"
-            className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-3 text-sm text-brand"
+            className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-3 text-sm text-brand"
           >
-            Pickup time needs updating — go back to the homepage to change it.
+            <span>Pickup time needs updating to continue.</span>
+            {onEditTrip ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="shrink-0 touch-manipulation"
+                onClick={onEditTrip}
+              >
+                {tr("book.edit")}
+              </Button>
+            ) : null}
           </div>
         )}
 

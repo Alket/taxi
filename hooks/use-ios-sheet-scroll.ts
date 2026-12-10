@@ -40,13 +40,21 @@ export function useIosSheetScroll(
   React.useEffect(() => {
     if (!active) return
 
+    let startY = 0
     let lastY = 0
     let lastTime = 0
     let velocity = 0 // px / ms — positive scrolls content upward
     let tracking = false
+    let dragging = false
     let momentumRaf = 0
     let pendingDelta = 0
     let dragRaf = 0
+
+    const DRAG_THRESHOLD_PX = 6
+
+    const isEditableTarget = (target: EventTarget | null) =>
+      target instanceof Element &&
+      Boolean(target.closest("input, textarea, select, [contenteditable='true']"))
 
     const stopMomentum = () => {
       if (!momentumRaf) return
@@ -110,6 +118,7 @@ export function useIosSheetScroll(
       const target = event.target
       if (!(target instanceof Element) || !el || !el.contains(target)) {
         tracking = false
+        dragging = false
         return
       }
 
@@ -120,7 +129,9 @@ export function useIosSheetScroll(
       }
       pendingDelta = 0
       tracking = true
-      lastY = event.touches[0].clientY
+      dragging = false
+      startY = event.touches[0].clientY
+      lastY = startY
       lastTime = performance.now()
       velocity = 0
     }
@@ -136,11 +147,28 @@ export function useIosSheetScroll(
         (el === target || el.contains(target))
 
       if (!inside || !el || !tracking) {
+        // Keep text cursor / selection gestures working inside search inputs.
+        if (isEditableTarget(target)) return
         event.preventDefault()
         return
       }
 
       const y = event.touches[0].clientY
+      if (!dragging) {
+        if (Math.abs(y - startY) < DRAG_THRESHOLD_PX) {
+          // Let tiny finger jitter resolve as a normal tap (click) instead of swallowing it.
+          return
+        }
+        dragging = true
+        // Collapse virtual keyboard when user starts scrolling results.
+        if (
+          document.activeElement instanceof HTMLElement &&
+          isEditableTarget(document.activeElement)
+        ) {
+          document.activeElement.blur()
+        }
+      }
+
       const now = performance.now()
       const delta = lastY - y
       const dt = now - lastTime
@@ -163,12 +191,14 @@ export function useIosSheetScroll(
 
     const onTouchEnd = () => {
       if (!tracking) return
+      const wasDragging = dragging
       tracking = false
+      dragging = false
       if (dragRaf) {
         cancelAnimationFrame(dragRaf)
         flushDrag()
       }
-      startMomentum()
+      if (wasDragging) startMomentum()
     }
 
     document.addEventListener("touchstart", onTouchStart, {

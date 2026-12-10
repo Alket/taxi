@@ -1,9 +1,9 @@
 "use client"
 
 import * as React from "react"
-import { MapPinIcon, SearchIcon } from "lucide-react"
+import { MapPinIcon, SearchIcon, XIcon } from "lucide-react"
 
-import { useIsMobile } from "@/hooks/use-mobile"
+import { useIsTouchSheetViewport } from "@/hooks/use-mobile"
 import { useBodyScrollLock } from "@/hooks/use-body-scroll-lock"
 import { useIosSheetScroll } from "@/hooks/use-ios-sheet-scroll"
 import { filterPlaceOptions } from "@/lib/fuzzy-place-search"
@@ -69,7 +69,7 @@ export function HeroFieldSelect({
   valueLabel?: string | null
 }) {
   const tr = useT()
-  const isMobile = useIsMobile()
+  const useSheet = useIsTouchSheetViewport()
   const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false)
   const isControlled = openProp !== undefined
   const sheetOpen = isControlled ? openProp : uncontrolledOpen
@@ -86,7 +86,7 @@ export function HeroFieldSelect({
   const searchInputRef = React.useRef<HTMLInputElement>(null)
   const listRef = React.useRef<HTMLDivElement>(null)
   const isIOS = React.useMemo(() => isAppleTouchDevice(), [])
-  const sheetActive = Boolean(mobileSheet && isMobile && sheetOpen)
+  const sheetActive = Boolean(mobileSheet && useSheet && sheetOpen)
   // Android / desktop: normal body lock. iOS: dedicated touch scroll + body freeze.
   useBodyScrollLock(sheetActive && !isIOS)
   useIosSheetScroll(sheetActive, listRef)
@@ -148,7 +148,7 @@ export function HeroFieldSelect({
     setSheetOpen(false)
   }
 
-  if (mobileSheet && isMobile) {
+  if (mobileSheet && useSheet) {
     return (
       <>
         <button
@@ -181,14 +181,16 @@ export function HeroFieldSelect({
             showCloseButton
             className="flex h-[100dvh] max-h-[100dvh] flex-col gap-0 overflow-hidden rounded-none border-0 bg-brand-surface p-0 text-[color:var(--brand-ink)] data-[side=bottom]:h-[100dvh]"
           >
-            <SheetHeader className="shrink-0 border-b border-border px-4 py-3 pr-14">
-              <SheetTitle className="text-base font-bold text-brand">
-                {sheetTitle ?? tr("book.chooseDestination")}
-              </SheetTitle>
+            <SheetHeader className="shrink-0 border-b border-border py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(3.5rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))]">
+              <div className="mx-auto w-full max-w-xl">
+                <SheetTitle className="text-base font-bold text-brand">
+                  {sheetTitle ?? tr("book.chooseDestination")}
+                </SheetTitle>
+              </div>
             </SheetHeader>
 
-            <div className="shrink-0 border-b border-border px-4 py-3">
-              <div className="relative">
+            <div className="shrink-0 border-b border-border py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+              <div className="relative mx-auto w-full max-w-xl">
                 <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   ref={searchInputRef}
@@ -199,8 +201,21 @@ export function HeroFieldSelect({
                   autoComplete="off"
                   autoCorrect="off"
                   spellCheck={false}
-                  className="h-11 rounded-xl border-border bg-muted/40 pl-9 text-base font-semibold"
+                  className="h-11 rounded-xl border-border bg-muted/40 pr-10 pl-9 text-base font-semibold"
                 />
+                {query ? (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setQuery("")
+                      searchInputRef.current?.focus()
+                    }}
+                    className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground touch-manipulation hover:bg-muted hover:text-brand"
+                  >
+                    <XIcon className="size-4" />
+                  </button>
+                ) : null}
               </div>
             </div>
 
@@ -209,8 +224,13 @@ export function HeroFieldSelect({
                 key={listKey}
                 ref={listRef}
                 data-ios-sheet-scroll=""
+                onTouchMove={() => {
+                  if (!isIOS && document.activeElement === searchInputRef.current) {
+                    searchInputRef.current?.blur()
+                  }
+                }}
                 className={cn(
-                  "absolute inset-0 overflow-y-auto px-2 py-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+                  "absolute inset-0 overflow-y-auto py-2 pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))]",
                   isIOS ? "overscroll-y-none" : "overscroll-y-contain [-webkit-overflow-scrolling:touch]",
                 )}
                 style={
@@ -219,6 +239,7 @@ export function HeroFieldSelect({
                     : { touchAction: "pan-y" }
                 }
               >
+                <div className="mx-auto w-full max-w-xl">
                 {filtered.length === 0 ? (
                   <div className="flex flex-col items-center gap-1.5 px-4 py-10 text-sm text-muted-foreground">
                     <SearchIcon className="size-5 opacity-50" />
@@ -254,6 +275,7 @@ export function HeroFieldSelect({
                     })}
                   </ul>
                 )}
+                </div>
               </div>
             </div>
           </SheetContent>
@@ -304,7 +326,7 @@ export function HeroFieldSelect({
           "[&_[data-slot=input-group-control]]:bg-transparent",
           "[&_[data-slot=input-group-control]]:px-0",
           "[&_[data-slot=input-group-control]]:py-0",
-          "[&_[data-slot=input-group-control]]:text-base md:[&_[data-slot=input-group-control]]:text-sm",
+          "[&_[data-slot=input-group-control]]:text-base lg:[&_[data-slot=input-group-control]]:text-sm",
           "[&_[data-slot=input-group-control]]:font-bold",
           "[&_[data-slot=input-group-control]]:text-[color:var(--brand-ink)]",
           "[&_[data-slot=input-group-control]]:shadow-none",

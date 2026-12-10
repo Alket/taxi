@@ -15,7 +15,7 @@ import {
 } from "@/components/marketing/hero-datetime-picker"
 import { formatMoney } from "@/lib/format"
 import { useBookingStore } from "@/lib/store/booking-store"
-import { useT } from "@/lib/i18n/use-locale"
+import { useLocale, useT } from "@/lib/i18n/use-locale"
 import { cn } from "@/lib/utils"
 import { useAutoSelectVehicle } from "@/hooks/use-auto-select-vehicle"
 import { usePartyCapacityLimits } from "@/hooks/use-party-capacity-limits"
@@ -93,6 +93,7 @@ function Stepper({
 /** Passengers, luggage, round-trip, meet & greet — vehicle is auto-selected. */
 export function TripOptions() {
   const tr = useT()
+  const locale = useLocale()
   const vehicleType = useBookingStore((s) => s.vehicleType)
   const vehicleQuotes = useBookingStore((s) => s.vehicleQuotes)
   const passengerCount = useBookingStore((s) => s.passengerCount)
@@ -140,7 +141,7 @@ export function TripOptions() {
     <div className="flex flex-col gap-6">
       {!startedFromHero && (
         <div
-          className="grid gap-2 sm:grid-cols-2"
+          className="grid gap-2 md:grid-cols-2"
           data-booking-field="passengers"
         >
           <Stepper
@@ -163,18 +164,18 @@ export function TripOptions() {
       )}
 
       <div className="flex flex-col gap-3 rounded-xl border p-3.5">
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <Label
-              htmlFor="roundTrip"
-              className="text-sm font-bold text-brand"
-            >
+        <div className="flex items-center justify-between gap-3">
+          <label
+            htmlFor="roundTrip"
+            className="min-w-0 flex-1 cursor-pointer py-0.5 touch-manipulation"
+          >
+            <span className="block text-sm font-bold text-brand">
               {tr("book.roundTrip")}
-            </Label>
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            </span>
+            <span className="mt-0.5 block text-xs font-medium text-muted-foreground">
               {tr("book.roundTripDesc")}
-            </p>
-          </div>
+            </span>
+          </label>
           <Switch
             id="roundTrip"
             checked={isRoundTrip}
@@ -227,7 +228,7 @@ export function TripOptions() {
                         !returnDateTime && "text-muted-foreground",
                       )}
                     >
-                      {formatHeroDateLabel(returnDateTime)}
+                      {formatHeroDateLabel(returnDateTime, locale)}
                     </span>
                   </button>
                 }

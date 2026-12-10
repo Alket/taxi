@@ -54,10 +54,10 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           "fixed z-50 grid w-[calc(100%-1.5rem)] max-w-[calc(100%-1.5rem)] gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none",
-          // iOS: pin near top (no vertical centering) so keyboard focus doesn't jump the panel
+          // Touch / iOS / iPadOS: pin near top with dynamic viewport height so virtual keyboard doesn't jump or clip the panel
           "top-[max(1rem,env(safe-area-inset-top))] left-1/2 max-h-[min(90dvh,calc(100dvh-2rem))] -translate-x-1/2 translate-y-0 overflow-y-auto overscroll-contain",
-          // Desktop: restore centered dialog
-          "sm:top-1/2 sm:max-h-[90vh] sm:max-w-sm sm:-translate-y-1/2",
+          // Desktop (fine pointer): restore centered dialog while keeping dvh safety
+          "sm:max-w-sm pointer-fine:sm:top-1/2 pointer-fine:sm:-translate-y-1/2",
           "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
@@ -70,8 +70,8 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-2 right-2"
-                size="icon-sm"
+                className="absolute top-2.5 right-2.5 size-10 touch-manipulation pointer-fine:size-8"
+                size="icon"
               />
             }
           >

@@ -103,7 +103,7 @@ function NeedHelpCard({
         {tr("myBooking.needHelpBodyAfter")}
       </p>
 
-      <ul className="mt-6 grid gap-3 sm:grid-cols-3">
+      <ul className="mt-6 grid gap-3 md:grid-cols-3">
         {whatsappUrl ? (
           <li>
             <a
@@ -242,7 +242,7 @@ export function MyBookingView() {
 
   return (
     <div data-clarity-mask="true">
-      <section className="relative isolate -mt-24 h-[min(48svh,26rem)] min-h-[19rem] overflow-hidden md:h-[min(44svh,30rem)]">
+      <section className="relative isolate -mt-20 h-[min(48svh,26rem)] min-h-[19rem] overflow-hidden sm:-mt-24 md:h-[min(44svh,30rem)]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={HERO_IMAGE}
@@ -802,6 +802,7 @@ function EditBookingDialog({
   onSaved: (booking: ManagedBooking) => void
 }) {
   const tr = useT()
+  const locale = useLocale()
   const [pending, setPending] = React.useState(false)
   const [calendarOpen, setCalendarOpen] = React.useState(false)
   const [pickupDateTime, setPickupDateTime] = React.useState(
@@ -881,7 +882,7 @@ function EditBookingDialog({
                     pickupDateTime ? "text-brand" : "text-muted-foreground",
                   )}
                 >
-                  {formatHeroDateLabel(pickupDateTime)}
+                  {formatHeroDateLabel(pickupDateTime, locale)}
                 </span>
               </button>
             }

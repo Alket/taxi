@@ -31,7 +31,7 @@ import {
   type ChildSeatPrices,
 } from "@/lib/child-seats"
 import { formatDateTime, formatMoney } from "@/lib/format"
-import { useT } from "@/lib/i18n/use-locale"
+import { useLocale, useT } from "@/lib/i18n/use-locale"
 import {
   useBookingStore,
   VEHICLE_TYPES,
@@ -138,10 +138,10 @@ function HeroStyleStepper({
   return (
     <div className="flex flex-1 flex-col gap-2">
       <span className="text-sm font-bold text-brand">{label}</span>
-      <div className="flex h-11 items-center justify-between rounded-xl border border-border px-1">
+      <div className="mt-auto flex h-12 items-center justify-between rounded-xl border border-border px-1">
         <button
           type="button"
-          className="flex size-9 items-center justify-center rounded-lg text-brand hover:bg-muted disabled:opacity-40"
+          className="flex size-10 items-center justify-center rounded-lg text-brand touch-manipulation hover:bg-muted disabled:opacity-40"
           disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - 1))}
           aria-label={`Decrease ${label}`}
@@ -153,7 +153,7 @@ function HeroStyleStepper({
         </span>
         <button
           type="button"
-          className="flex size-9 items-center justify-center rounded-lg text-brand hover:bg-muted disabled:opacity-40"
+          className="flex size-10 items-center justify-center rounded-lg text-brand touch-manipulation hover:bg-muted disabled:opacity-40"
           disabled={value >= max}
           onClick={() => onChange(Math.min(max, value + 1))}
           aria-label={`Increase ${label}`}
@@ -223,7 +223,7 @@ function SummaryTimelineItem({
   )
 }
 
-function SummaryEditDialog({
+export function SummaryEditDialog({
   open,
   onOpenChange,
 }: {
@@ -231,6 +231,7 @@ function SummaryEditDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const tr = useT()
+  const locale = useLocale()
   const direction = useBookingStore((s) => s.direction)
   const isRoundTrip = useBookingStore((s) => s.isRoundTrip)
   const selectedAirportIata = useBookingStore((s) => s.selectedAirportIata)
@@ -534,7 +535,7 @@ function SummaryEditDialog({
           </DialogDescription>
         </div>
 
-        <div className="flex max-h-[min(60dvh,28rem)] flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+        <div className="flex max-h-[min(70dvh,34rem)] flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
           <EditSection icon={MapPinIcon} title={tr("book.route")}>
             <div className="flex flex-col gap-1.5">
               <Label className="text-xs font-bold text-muted-foreground">
@@ -629,7 +630,7 @@ function SummaryEditDialog({
                       )}
                     >
                       {draftDateTime
-                        ? formatHeroDateLabel(draftDateTime)
+                        ? formatHeroDateLabel(draftDateTime, locale)
                         : tr("book.addPickup")}
                     </span>
                   </button>
@@ -677,7 +678,7 @@ function SummaryEditDialog({
                         )}
                       >
                         {draftReturnDateTime
-                          ? formatHeroDateLabel(draftReturnDateTime)
+                          ? formatHeroDateLabel(draftReturnDateTime, locale)
                           : tr("book.addReturn")}
                       </span>
                     </button>
@@ -743,7 +744,12 @@ function SummaryEditDialog({
 }
 
 
-export function BookingSummaryContent() {
+export function BookingSummaryContent({
+  onEditClick,
+}: {
+  /** Optional external handler (e.g. closes mobile summary sheet before opening dialog). */
+  onEditClick?: () => void
+} = {}) {
   const tr = useT()
   const [editOpen, setEditOpen] = React.useState(false)
   const pickup = useBookingStore((s) => s.pickup)
@@ -797,15 +803,18 @@ export function BookingSummaryContent() {
         />
         <div className="absolute inset-0 flex flex-col justify-between p-4 text-white">
           <div className="flex items-start justify-between gap-2">
-            <h2 className="text-sm font-bold tracking-wider uppercase">
+            <h2 className="min-w-0 text-sm font-bold leading-tight tracking-wider uppercase">
               {tr("book.orderSummary")}
             </h2>
             <button
               type="button"
-              onClick={() => setEditOpen(true)}
-              className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-md transition-colors hover:bg-white/25"
+              onClick={() => {
+                if (onEditClick) onEditClick()
+                else setEditOpen(true)
+              }}
+              className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 text-xs font-bold text-white touch-manipulation backdrop-blur-md transition-colors hover:bg-white/25"
             >
-              <PencilIcon className="size-3" strokeWidth={2.5} />
+              <PencilIcon className="size-3.5" strokeWidth={2.5} />
               {tr("book.edit")}
             </button>
           </div>
@@ -920,16 +929,29 @@ export function BookingSummaryContent() {
         </ul>
       </div>
 
-      <SummaryEditDialog open={editOpen} onOpenChange={setEditOpen} />
+      {!onEditClick ? (
+        <SummaryEditDialog open={editOpen} onOpenChange={setEditOpen} />
+      ) : null}
     </div>
   )
 }
 
 /** Desktop sticky summary card */
-export function BookingSummaryPanel({ className }: { className?: string }) {
+export function BookingSummaryPanel({
+  className,
+  onEditClick,
+}: {
+  className?: string
+  onEditClick?: () => void
+}) {
   return (
-    <aside className={cn("sticky top-6", className)}>
-      <BookingSummaryContent />
+    <aside
+      className={cn(
+        "sticky top-28 max-h-[calc(100dvh-7.5rem)] overflow-y-auto overscroll-contain [scrollbar-width:thin]",
+        className,
+      )}
+    >
+      <BookingSummaryContent onEditClick={onEditClick} />
     </aside>
   )
 }

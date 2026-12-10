@@ -53,9 +53,9 @@ export function SiteHeader({ className }: { className?: string }) {
   ] as const
 
   return (
-    <header ref={headerRef} className={cn("sticky top-4 z-50", className)}>
+    <header ref={headerRef} className={cn("sticky top-2 z-50 sm:top-4", className)}>
       <MarketingContainer>
-        <div className="relative grid h-20 grid-cols-[1fr_auto] items-center gap-4 rounded-full border border-border bg-white px-6 shadow-lg sm:px-8">
+        <div className="relative grid h-16 grid-cols-[1fr_auto] items-center gap-2 rounded-full border border-border bg-white px-4 shadow-lg sm:h-20 sm:gap-4 sm:px-8">
           {/* Left: logo */}
           <div className="flex min-w-0 items-center">
             <Link
@@ -67,21 +67,21 @@ export function SiteHeader({ className }: { className?: string }) {
                 alt="Landed Albania"
                 width={207}
                 height={150}
-                className="h-9 w-auto shrink-0 sm:h-10"
+                className="h-8 w-auto shrink-0 sm:h-10"
                 priority
               />
             </Link>
           </div>
 
           {/* Right: menu + language + My booking */}
-          <div className="flex items-center gap-4 sm:gap-6 lg:gap-8">
-            <nav className="hidden items-center gap-6 md:flex lg:gap-8">
+          <div className="flex items-center gap-2 sm:gap-5 lg:gap-6 xl:gap-8">
+            <nav className="hidden items-center gap-5 lg:flex lg:gap-6 xl:gap-8">
               {nav.map(({ href, label }) =>
                 href.includes("#") ? (
                   <HashLink
                     key={label}
                     href={href}
-                    className="text-sm font-bold text-brand transition-colors hover:text-primary"
+                    className="whitespace-nowrap text-sm font-bold text-brand transition-colors hover:text-primary"
                   >
                     {label}
                   </HashLink>
@@ -89,7 +89,7 @@ export function SiteHeader({ className }: { className?: string }) {
                   <Link
                     key={label}
                     href={href}
-                    className="text-sm font-bold text-brand transition-colors hover:text-primary"
+                    className="whitespace-nowrap text-sm font-bold text-brand transition-colors hover:text-primary"
                   >
                     {label}
                   </Link>
@@ -97,18 +97,18 @@ export function SiteHeader({ className }: { className?: string }) {
               )}
             </nav>
 
-            <LanguageSwitcher className="hidden md:inline-block" />
+            <LanguageSwitcher className="hidden lg:inline-block" />
 
             <Link
               href={localePath("/my-booking", locale)}
-              className="rounded-full bg-primary px-4 py-2 text-xs font-extrabold tracking-wide text-primary-foreground shadow-md shadow-primary/20 transition-colors hover:bg-brand-accent-hover sm:px-6 sm:py-2.5 sm:text-sm"
+              className="shrink-0 whitespace-nowrap rounded-full bg-primary px-3.5 py-2 text-xs font-extrabold tracking-wide text-primary-foreground shadow-md shadow-primary/20 transition-colors hover:bg-brand-accent-hover sm:px-6 sm:py-2.5 sm:text-sm"
             >
               {t(locale, "nav.myBooking")}
             </Link>
 
             <button
               type="button"
-              className="relative size-10 touch-manipulation p-2 text-brand md:hidden"
+              className="relative size-11 touch-manipulation p-2 text-brand lg:hidden"
               aria-label={
                 menuOpen
                   ? t(locale, "nav.closeMenu")
@@ -140,7 +140,7 @@ export function SiteHeader({ className }: { className?: string }) {
 
           <div
             className={cn(
-              "absolute top-[calc(100%+0.75rem)] right-0 left-0 origin-top md:hidden",
+              "absolute top-[calc(100%+0.75rem)] right-0 left-0 origin-top lg:hidden",
               "transition-[opacity,transform] duration-300 ease-out",
               menuOpen
                 ? "pointer-events-auto translate-y-0 scale-100 opacity-100"

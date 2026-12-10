@@ -71,9 +71,9 @@ export function WhatsAppBubble({
       onClick={handleClick}
       aria-label={tr("footer.whatsappAria")}
       title={tr("footer.whatsapp")}
-      className="fixed right-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 flex size-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_8px_24px_rgba(37,211,102,0.4)] transition-transform duration-200 hover:scale-105 hover:bg-[#1ebe5d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366] active:scale-95 sm:right-6 sm:bottom-6"
+      className="fixed right-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-40 flex size-12 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[0_8px_24px_rgba(37,211,102,0.4)] transition-transform duration-200 hover:scale-105 hover:bg-[#1ebe5d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#25D366] active:scale-95 sm:right-4 sm:bottom-4 xl:right-6 xl:bottom-6 xl:size-14"
     >
-      <WhatsAppLogo className="size-7" />
+      <WhatsAppLogo className="size-6 xl:size-7" />
     </a>
   )
 }
