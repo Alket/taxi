@@ -499,17 +499,23 @@ export function HeroDateTimePicker({
   }
 
   return (
-    <div
-      ref={anchorRef}
-      className="relative"
-      onClickCapture={(event) => {
-        if (!open) return
-        if (performance.now() - openedAtRef.current < 200) return
-        event.stopPropagation()
-        onOpenChange(false)
-      }}
-    >
-      {trigger}
+    <>
+      <div
+        ref={anchorRef}
+        className="relative"
+        onClickCapture={(event) => {
+          if (!open) return
+          if (performance.now() - openedAtRef.current < 200) return
+          const target = event.target
+          if (!(target instanceof Node) || !anchorRef.current?.contains(target)) {
+            return
+          }
+          event.stopPropagation()
+          onOpenChange(false)
+        }}
+      >
+        {trigger}
+      </div>
       <PopoverPrimitive.Root
         open={open}
         onOpenChange={(next, details) => {
@@ -546,7 +552,7 @@ export function HeroDateTimePicker({
           </PopoverPrimitive.Positioner>
         </PopoverPrimitive.Portal>
       </PopoverPrimitive.Root>
-    </div>
+    </>
   )
 }
 
