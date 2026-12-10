@@ -112,6 +112,8 @@
   "book.benefit3Title": "Zawsze na czas",
   "book.benefit3Desc": "Nasi kierowcy monitorują loty w razie opóźnień",
   "book.flightNumberHint": "Podanie numeru lotu pozwala nam śledzić opóźnienia i odpowiednio dostosować godzinę odbioru.",
+  "book.flightNumberUnknown": "Nie znam jeszcze numeru lotu",
+  "book.flightNumberUnknownHint": "Żaden problem — możesz zarezerwować teraz i przesłać nam numer lotu e-mailem lub na WhatsApp przed odbiorem.",
   "myBooking.backHome": "Powrót do strony głównej",
   "myBooking.title": "Moja rezerwacja",
   "myBooking.hero": "Znajdź transfer za pomocą kodu referencyjnego i e-maila z potwierdzenia. Konto nie jest potrzebne.",

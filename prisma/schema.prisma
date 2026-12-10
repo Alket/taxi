@@ -148,6 +148,7 @@ model Zone {
   updatedAt DateTime @updatedAt
 
   pricingRules     PricingRule[]
+  seasonalPrices   ZoneSeasonalPrice[]
   bookings         Booking[]           @relation("BookingZone")
   bookingsAsToZone Booking[]           @relation("BookingToZone")
   interZoneFaresA  InterZoneFare[]     @relation("InterZoneA")
@@ -172,6 +173,26 @@ model PricingRule {
 
   @@unique([zoneId, vehicleType])
   @@index([zoneId, active])
+}
+
+/** Date-range seasonal fare override for Airport ↔ Zone transfers (YYYY-MM-DD in Europe/Tirane). */
+model ZoneSeasonalPrice {
+  id          String      @id @default(cuid())
+  zoneId      String
+  vehicleType VehicleType
+  name        String
+  startDate   String
+  endDate     String
+  price       Decimal     @db.Decimal(10, 2)
+  currency    String      @default("EUR")
+  active      Boolean     @default(true)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  zone Zone @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@index([zoneId, vehicleType, active])
+  @@index([startDate, endDate])
 }
 
 /** Symmetric city↔city corridor fare (zoneAId < zoneBId by cuid lexical order). */

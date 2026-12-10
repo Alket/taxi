@@ -94,8 +94,8 @@ export function getFirstInvalidBookingField(
     }
   }
 
-  if (state.direction !== "zone_to_zone") {
-    const flight = state.flightNumber.trim()
+  const flight = state.flightNumber.trim()
+  if (state.direction !== "zone_to_zone" && !state.flightNumberUnknown) {
     if (!flight) {
       return {
         field: "flightNumber",
@@ -107,6 +107,15 @@ export function getFirstInvalidBookingField(
         field: "flightNumber",
         message: "Enter a valid flight number (e.g. LH1445 or EAF654).",
       }
+    }
+  } else if (
+    !state.flightNumberUnknown &&
+    flight &&
+    !FLIGHT_NUMBER_RE.test(normalizeFlightNumber(flight))
+  ) {
+    return {
+      field: "flightNumber",
+      message: "Enter a valid flight number (e.g. LH1445 or EAF654).",
     }
   }
 

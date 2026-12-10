@@ -1,5 +1,6 @@
 import type { VehicleType } from "@/lib/types"
 import { prisma } from "@/lib/db"
+import { toBusinessDateString } from "@/lib/timezone"
 
 export type LatLng = { lat: number; lng: number }
 
@@ -11,6 +12,8 @@ export type QuoteResult = {
   zoneName: string
   toZoneId?: string | null
   toZoneName?: string | null
+  seasonName?: string | null
+  isSeasonal?: boolean
 }
 
 export class UncoveredDestinationError extends Error {
@@ -51,20 +54,39 @@ export async function getActiveZone(zoneId: string) {
   return zone
 }
 
-/** Flat zone fare for airport ↔ city: max(baseFare, minFare). */
+/**
+ * Flat zone fare for airport ↔ city: checks active ZoneSeasonalPrice for the
+ * pickup calendar date (Europe/Tirane) first, then falls back to max(baseFare, minFare).
+ */
 export async function calculateQuoteForZone(
   zoneId: string,
   vehicleType: VehicleType,
+  pickupDateTime?: string | Date | null,
 ): Promise<QuoteResult> {
   const zone = await getActiveZone(zoneId)
+  const businessDate = toBusinessDateString(pickupDateTime)
 
-  const rule = await prisma.pricingRule.findFirst({
-    where: {
-      active: true,
-      zoneId: zone.id,
-      vehicleType,
-    },
-  })
+  const [rule, seasonal] = await Promise.all([
+    prisma.pricingRule.findFirst({
+      where: {
+        active: true,
+        zoneId: zone.id,
+        vehicleType,
+      },
+    }),
+    businessDate
+      ? prisma.zoneSeasonalPrice.findFirst({
+          where: {
+            active: true,
+            zoneId: zone.id,
+            vehicleType,
+            startDate: { lte: businessDate },
+            endDate: { gte: businessDate },
+          },
+          orderBy: { updatedAt: "desc" },
+        })
+      : Promise.resolve(null),
+  ])
 
   if (!rule) {
     throw new UncoveredDestinationError(
@@ -72,9 +94,11 @@ export async function calculateQuoteForZone(
     )
   }
 
-  const baseFare = toNumber(rule.baseFare)
-  const minFare = toNumber(rule.minFare)
-  const price = Number(Math.max(baseFare, minFare).toFixed(2))
+  const price = seasonal
+    ? Number(toNumber(seasonal.price).toFixed(2))
+    : Number(
+        Math.max(toNumber(rule.baseFare), toNumber(rule.minFare)).toFixed(2),
+      )
 
   return {
     price,
@@ -84,6 +108,8 @@ export async function calculateQuoteForZone(
     zoneName: zone.name,
     toZoneId: null,
     toZoneName: null,
+    seasonName: seasonal?.name ?? null,
+    isSeasonal: Boolean(seasonal),
   }
 }
 
@@ -132,8 +158,9 @@ export async function calculateQuoteForInterZone(
 export async function calculatePriceForZone(
   zoneId: string,
   vehicleType: VehicleType,
+  pickupDateTime?: string | Date | null,
 ): Promise<number> {
-  const quote = await calculateQuoteForZone(zoneId, vehicleType)
+  const quote = await calculateQuoteForZone(zoneId, vehicleType, pickupDateTime)
   return quote.price
 }
 

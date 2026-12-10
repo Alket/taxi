@@ -5,7 +5,7 @@ import { requireStaffSession } from "@/lib/auth"
 import type { VehicleType } from "@/lib/types"
 import {
   calculatePriceForInterZone,
-  calculatePriceForZone,
+  calculateQuoteForZone,
   UncoveredDestinationError,
 } from "@/lib/pricing"
 import { getBookingPolicy, getSettingsRow } from "@/lib/settings"
@@ -18,12 +18,13 @@ import {
 const querySchema = z
   .object({
     vehicleType: vehicleTypeSchema,
-    zoneId: z.string().min(1),
-    toZoneId: z.string().min(1).optional().nullable(),
+    zoneId: z.string().min(1).max(64),
+    toZoneId: z.string().min(1).max(64).optional().nullable(),
     direction: z
       .enum(["airport_to_dest", "dest_to_airport", "zone_to_zone"])
       .optional()
       .nullable(),
+    pickupDateTime: z.string().trim().max(64).optional().nullable(),
   })
   .superRefine((data, ctx) => {
     const hasToZone = Boolean(data.toZoneId)
@@ -58,6 +59,7 @@ export async function GET(request: Request) {
     zoneId: searchParams.get("zoneId"),
     toZoneId: searchParams.get("toZoneId"),
     direction: searchParams.get("direction"),
+    pickupDateTime: searchParams.get("pickupDateTime"),
   })
 
   if (!parsed.success) {
@@ -67,20 +69,29 @@ export async function GET(request: Request) {
     )
   }
 
-  const { vehicleType, zoneId, toZoneId, direction } = parsed.data
+  const { vehicleType, zoneId, toZoneId, pickupDateTime } = parsed.data
   const useInterZone = Boolean(toZoneId)
 
   let totalPrice: number
+  let seasonName: string | null = null
   try {
     const settings = await getSettingsRow()
     assertVehicleTypeEnabled(settings, vehicleType as VehicleType)
-    totalPrice = useInterZone
-      ? await calculatePriceForInterZone(
-          zoneId,
-          toZoneId!,
-          vehicleType as VehicleType,
-        )
-      : await calculatePriceForZone(zoneId, vehicleType as VehicleType)
+    if (useInterZone) {
+      totalPrice = await calculatePriceForInterZone(
+        zoneId,
+        toZoneId!,
+        vehicleType as VehicleType,
+      )
+    } else {
+      const quote = await calculateQuoteForZone(
+        zoneId,
+        vehicleType as VehicleType,
+        pickupDateTime,
+      )
+      totalPrice = quote.price
+      seasonName = quote.seasonName ?? null
+    }
   } catch (error) {
     if (error instanceof VehicleDisabledError) {
       return NextResponse.json(
@@ -119,5 +130,6 @@ export async function GET(request: Request) {
     totalPrice,
     depositAmount,
     balanceDue,
+    seasonName,
   })
 }

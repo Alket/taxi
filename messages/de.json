@@ -112,6 +112,8 @@
   "book.benefit3Title": "Immer pünktlich",
   "book.benefit3Desc": "Unsere Fahrer überwachen Flüge bei Verspätungen",
   "book.flightNumberHint": "Mit Ihrer Flugnummer können wir Verspätungen verfolgen und die Abholzeit entsprechend anpassen.",
+  "book.flightNumberUnknown": "Ich kenne meine Flugnummer noch nicht",
+  "book.flightNumberUnknownHint": "Kein Problem — Sie können jetzt buchen und uns Ihre Flugnummer vor der Abholung per E-Mail oder WhatsApp senden.",
   "myBooking.backHome": "Zurück zur Startseite",
   "myBooking.title": "Meine Buchung",
   "myBooking.hero": "Suchen Sie Ihren Transfer mit dem Referenzcode und der E-Mail aus Ihrer Bestätigung. Kein Konto nötig.",

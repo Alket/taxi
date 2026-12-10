@@ -182,9 +182,10 @@ export function computeTripTotal(
   oneWayPrice: number,
   isRoundTrip: boolean,
   roundTripDiscountPercent = 0,
+  returnOneWayPrice?: number | null,
 ) {
   if (!isRoundTrip) return round2(oneWayPrice)
-  const combined = oneWayPrice * 2
+  const combined = oneWayPrice + (returnOneWayPrice ?? oneWayPrice)
   const discount = Math.min(
     100,
     Math.max(0, roundTripDiscountPercent),
@@ -235,7 +236,10 @@ export function autoSelectVehiclePatch(
   passengers: number,
   luggage: number,
   vehicleQuotes: Partial<
-    Record<VehicleType, { price: number; distanceKm: number }>
+    Record<
+      VehicleType,
+      { price: number; returnPrice?: number | null; distanceKm: number }
+    >
   >,
   isRoundTrip: boolean,
   roundTripDiscountPercent = 0,
@@ -259,7 +263,12 @@ export function autoSelectVehiclePatch(
     quotedPrice:
       quote == null
         ? null
-        : computeTripTotal(quote.price, isRoundTrip, roundTripDiscountPercent),
+        : computeTripTotal(
+            quote.price,
+            isRoundTrip,
+            roundTripDiscountPercent,
+            quote.returnPrice,
+          ),
     quotedDistanceKm: quote?.distanceKm ?? null,
   }
 }

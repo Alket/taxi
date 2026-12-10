@@ -23,8 +23,10 @@ const bodySchema = z
       .enum(["airport_to_dest", "dest_to_airport", "zone_to_zone"])
       .optional(),
     vehicleType: vehicleTypeSchema,
-    zoneId: z.string().min(1),
-    toZoneId: z.string().min(1).optional().nullable(),
+    zoneId: z.string().min(1).max(64),
+    toZoneId: z.string().min(1).max(64).optional().nullable(),
+    pickupDateTime: z.string().trim().max(64).optional().nullable(),
+    returnDateTime: z.string().trim().max(64).optional().nullable(),
   })
   .superRefine((data, ctx) => {
     const hasToZone = Boolean(data.toZoneId)
@@ -69,7 +71,8 @@ export async function POST(request: Request) {
     )
   }
 
-  const { vehicleType, zoneId, toZoneId } = parsed.data
+  const { vehicleType, zoneId, toZoneId, pickupDateTime, returnDateTime } =
+    parsed.data
   // If toZoneId is present (with or without direction), always use InterZone —
   // never fall through to an airport↔zone flat fare.
   const useInterZone = Boolean(toZoneId)
@@ -84,11 +87,25 @@ export async function POST(request: Request) {
           toZoneId!,
           vehicleType as VehicleType,
         )
-      : await calculateQuoteForZone(zoneId, vehicleType as VehicleType)
+      : await calculateQuoteForZone(
+          zoneId,
+          vehicleType as VehicleType,
+          pickupDateTime,
+        )
+
+    const returnQuote =
+      !useInterZone && returnDateTime
+        ? await calculateQuoteForZone(
+            zoneId,
+            vehicleType as VehicleType,
+            returnDateTime,
+          )
+        : null
 
     return NextResponse.json({
       vehicleType,
       price: quote.price,
+      returnPrice: returnQuote?.price ?? null,
       distanceKm: quote.distanceKm,
       durationMin: quote.durationMin,
       zoneName: quote.zoneName,

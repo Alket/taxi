@@ -46,6 +46,26 @@ export function getZonedWallTime(
   return zonedParts(new Date(iso), timeZone)
 }
 
+/** Format an ISO timestamp or Date as `YYYY-MM-DD` in business timezone (Europe/Tirane). */
+export function toBusinessDateString(
+  input: string | Date | null | undefined,
+  timeZone: string = APP_TIMEZONE,
+): string | null {
+  if (!input) return null
+  if (typeof input === "string") {
+    const trimmed = input.trim()
+    // Civil date or naive local datetime (no Z / offset): already in local wall time.
+    if (/^\d{4}-\d{2}-\d{2}(?:$|T\d{2}:\d{2}(?::\d{2})?$)/.test(trimmed)) {
+      return trimmed.slice(0, 10)
+    }
+  }
+  const date = input instanceof Date ? input : new Date(input)
+  if (Number.isNaN(date.getTime())) return null
+  const parts = zonedParts(date, timeZone)
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`
+}
+
 /**
  * Build a UTC ISO string for a civil date/time in `timeZone`
  * (e.g. 10:00 in Europe/Tirane → correct Instant).

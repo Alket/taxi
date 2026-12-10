@@ -130,6 +130,7 @@ function Recap() {
   const pickupDateTime = useBookingStore((s) => s.pickupDateTime)
   const returnDateTime = useBookingStore((s) => s.returnDateTime)
   const flightNumber = useBookingStore((s) => s.flightNumber)
+  const flightNumberUnknown = useBookingStore((s) => s.flightNumberUnknown)
   const vehicleType = useBookingStore((s) => s.vehicleType)
   const passengerCount = useBookingStore((s) => s.passengerCount)
   const luggageCount = useBookingStore((s) => s.luggageCount)
@@ -213,7 +214,15 @@ function Recap() {
       },
       ...(flightNumber
         ? [{ icon: PlaneIcon, label: tr("book.flight"), value: flightNumber }]
-        : []),
+        : flightNumberUnknown && direction !== "zone_to_zone"
+          ? [
+              {
+                icon: PlaneIcon,
+                label: tr("book.flight"),
+                value: tr("book.flightNumberUnknown"),
+              },
+            ]
+          : []),
       ...(seatParts.length > 0
         ? [
             {
@@ -879,7 +888,13 @@ export function PaymentStep() {
               dropoffLng: store.dropoff.lng,
               pickupDateTime: store.pickupDateTime,
               returnDateTime: store.returnDateTime,
-              flightNumber: store.flightNumber || null,
+              flightNumber: store.flightNumberUnknown
+                ? null
+                : store.flightNumber || null,
+              flightNumberUnknown:
+                store.direction !== "zone_to_zone"
+                  ? store.flightNumberUnknown
+                  : false,
               passengerCount: store.passengerCount,
               luggageCount: store.luggageCount,
               infantCarrierCount: store.infantCarrierCount,

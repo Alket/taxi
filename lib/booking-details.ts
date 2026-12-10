@@ -164,24 +164,8 @@ export function createDetailsSchema(options: {
           (value) => !isPickupTooSoon(value),
           pickupLeadTimeMessage(),
         ),
-      flightNumber: requireFlight
-        ? z
-            .string()
-            .trim()
-            .min(1, "Enter your flight number.")
-            .refine(
-              (value) => FLIGHT_NUMBER_RE.test(normalizeFlightNumber(value)),
-              "Use a format like LH1445 or EAF654.",
-            )
-        : z
-            .string()
-            .trim()
-            .refine(
-              (value) =>
-                !value ||
-                FLIGHT_NUMBER_RE.test(normalizeFlightNumber(value)),
-              "Use a format like LH1445 or EAF654.",
-            ),
+      flightNumber: z.string().trim(),
+      flightNumberUnknown: z.boolean(),
       bookedForOther: z.boolean(),
       // Booker (always required)
       name: bookingCustomerNameSchema,
@@ -198,6 +182,33 @@ export function createDetailsSchema(options: {
       whatsappOptIn: z.boolean(),
     })
     .superRefine((data, ctx) => {
+      const flight = data.flightNumber.trim()
+      if (requireFlight && !data.flightNumberUnknown) {
+        if (!flight) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["flightNumber"],
+            message: "Enter your flight number.",
+          })
+        } else if (!FLIGHT_NUMBER_RE.test(normalizeFlightNumber(flight))) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["flightNumber"],
+            message: "Use a format like LH1445 or EAF654.",
+          })
+        }
+      } else if (
+        !data.flightNumberUnknown &&
+        flight &&
+        !FLIGHT_NUMBER_RE.test(normalizeFlightNumber(flight))
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["flightNumber"],
+          message: "Use a format like LH1445 or EAF654.",
+        })
+      }
+
       if (options.isRoundTrip && options.returnDateTime) {
         const pickup = new Date(data.pickupDateTime).getTime()
         const ret = new Date(options.returnDateTime).getTime()

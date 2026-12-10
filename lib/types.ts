@@ -191,6 +191,19 @@ export interface PricingRule {
   currency: string
 }
 
+export interface ZoneSeasonalPrice {
+  id: string
+  zoneId: string
+  zoneName: string
+  vehicleType: VehicleType
+  name: string
+  startDate: string
+  endDate: string
+  price: number
+  currency: string
+  active: boolean
+}
+
 export interface InterZoneFare {
   id: string
   zoneAId: string

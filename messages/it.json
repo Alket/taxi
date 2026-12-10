@@ -112,6 +112,8 @@
   "book.benefit3Title": "Sempre puntuali",
   "book.benefit3Desc": "I nostri autisti monitorano i voli in caso di ritardi",
   "book.flightNumberHint": "Inserendo il numero del volo possiamo monitorare i ritardi e adattare di conseguenza l'orario di ritiro.",
+  "book.flightNumberUnknown": "Non conosco ancora il numero del volo",
+  "book.flightNumberUnknownHint": "Nessun problema — puoi prenotare ora e inviarci il numero del volo via email o WhatsApp prima del ritiro.",
   "myBooking.backHome": "Torna alla home",
   "myBooking.title": "La mia prenotazione",
   "myBooking.hero": "Cerca il tuo trasferimento con il codice di riferimento e l'email della conferma. Nessun account necessario.",

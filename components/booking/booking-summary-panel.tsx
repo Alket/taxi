@@ -93,6 +93,7 @@ type SummaryConfig = ChildSeatPrices & {
 type QuoteResponse = {
   vehicleType: VehicleType
   price: number
+  returnPrice?: number | null
   distanceKm: number
   durationMin: number
 }
@@ -102,6 +103,8 @@ async function fetchVehicleQuote(body: {
   vehicleType: VehicleType
   zoneId: string
   toZoneId?: string | null
+  pickupDateTime?: string | null
+  returnDateTime?: string | null
 }): Promise<QuoteResponse> {
   const res = await fetch("/api/pricing/quote", {
     method: "POST",
@@ -416,7 +419,15 @@ export function SummaryEditDialog({
       route.selectedToZoneId !== selectedToZoneId ||
       route.selectedAirportIata !== selectedAirportIata
 
-    if (routeChanged || !useBookingStore.getState().quotedPrice) {
+    const datesChanged =
+      draftDateTime !== pickupDateTime ||
+      (isRoundTrip ? draftReturnDateTime : null) !== returnDateTime
+
+    if (
+      routeChanged ||
+      datesChanged ||
+      !useBookingStore.getState().quotedPrice
+    ) {
       const typesToQuote =
         enabledTypes.length > 0 ? enabledTypes : VEHICLE_TYPES
 
@@ -454,6 +465,8 @@ export function SummaryEditDialog({
                 route.direction === "zone_to_zone"
                   ? route.selectedToZoneId
                   : null,
+              pickupDateTime: draftDateTime,
+              returnDateTime: isRoundTrip ? draftReturnDateTime : null,
             }),
           ),
         )
@@ -465,6 +478,7 @@ export function SummaryEditDialog({
           if (result.status === "fulfilled") {
             vehicleQuotes[vehicleType] = {
               price: result.value.price,
+              returnPrice: result.value.returnPrice ?? null,
               distanceKm: result.value.distanceKm,
               durationMin: result.value.durationMin,
             }

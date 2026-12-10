@@ -264,6 +264,7 @@ export function NewBookingSheet({
   const debouncedVehicleType = useDebounced(vehicleType)
   const debouncedZoneId = useDebounced(selectedZoneId)
   const debouncedToZoneId = useDebounced(selectedToZoneId)
+  const debouncedPickupDateTime = useDebounced(pickupDateTime)
 
   const quoteEnabled =
     Boolean(debouncedVehicleType && debouncedZoneId) &&
@@ -278,7 +279,11 @@ export function NewBookingSheet({
         )}&direction=zone_to_zone`
       : `/api/admin/bookings/quote?vehicleType=${encodeURIComponent(
           debouncedVehicleType,
-        )}&zoneId=${encodeURIComponent(debouncedZoneId!)}`
+        )}&zoneId=${encodeURIComponent(debouncedZoneId!)}${
+          debouncedPickupDateTime
+            ? `&pickupDateTime=${encodeURIComponent(debouncedPickupDateTime)}`
+            : ""
+        }`
     : null
 
   const { data: quote, isLoading: quoteLoading } = useSWR<QuoteResponse>(

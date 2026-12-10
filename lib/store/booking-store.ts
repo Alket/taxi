@@ -113,6 +113,7 @@ export type BookingCustomerDraft = {
 
 export type VehicleQuote = {
   price: number
+  returnPrice?: number | null
   distanceKm: number
   durationMin: number
 }
@@ -135,6 +136,8 @@ export type BookingState = {
   dropoff: BookingLocation
   pickupDateTime: string | null
   flightNumber: string
+  /** True when the customer does not know their flight number yet. */
+  flightNumberUnknown: boolean
   passengerCount: number
   luggageCount: number
   vehicleType: VehicleType | null
@@ -212,6 +215,7 @@ export const initialBookingState: BookingState = {
   dropoff: emptyLocation(),
   pickupDateTime: null,
   flightNumber: "",
+  flightNumberUnknown: false,
   passengerCount: 1,
   luggageCount: 0,
   vehicleType: null,
@@ -308,11 +312,12 @@ function isDetailsComplete(state: BookingState) {
     if (Number.isNaN(returnMs) || returnMs <= pickupMs) return false
   }
 
-  const needsFlight = state.direction !== "zone_to_zone"
-  if (needsFlight) {
-    const flight = state.flightNumber.trim()
-    if (!flight) return false
-    if (!FLIGHT_NUMBER_RE.test(normalizeFlightNumber(flight))) return false
+  const needsFlight =
+    state.direction !== "zone_to_zone" && !state.flightNumberUnknown
+  const flight = state.flightNumber.trim()
+  if (needsFlight && !flight) return false
+  if (flight && !FLIGHT_NUMBER_RE.test(normalizeFlightNumber(flight))) {
+    return false
   }
 
   const { name, email, phone } = state.customer
@@ -439,6 +444,7 @@ export const useBookingStore = create<BookingStore>()(
         dropoff: state.dropoff,
         pickupDateTime: state.pickupDateTime,
         flightNumber: state.flightNumber,
+        flightNumberUnknown: state.flightNumberUnknown,
         passengerCount: state.passengerCount,
         luggageCount: state.luggageCount,
         vehicleType: state.vehicleType,

@@ -63,6 +63,7 @@ export const bookingCreateSchema = z
     pickupDateTime: z.string().min(1),
     returnDateTime: z.string().optional().nullable(),
     flightNumber: bookingFlightNumberSchema,
+    flightNumberUnknown: z.boolean().optional().default(false),
     passengerCount: z.coerce.number().int().min(1).max(20),
     luggageCount: z.coerce.number().int().min(0).max(30),
     infantCarrierCount: z.coerce
@@ -149,7 +150,11 @@ export const bookingCreateSchema = z
       })
     }
 
-    if (data.source === "public" && data.direction !== "zone_to_zone") {
+    if (
+      data.source === "public" &&
+      data.direction !== "zone_to_zone" &&
+      !data.flightNumberUnknown
+    ) {
       const flight = (data.flightNumber ?? "").trim()
       if (!flight) {
         ctx.addIssue({
@@ -366,6 +371,7 @@ export async function createBookingsFromInput(
     direction: "airport_to_dest" | "dest_to_airport" | "zone_to_zone",
     pickupZoneId: string,
     dropoffZoneId: string | null,
+    legDateTime: Date,
   ): Promise<number> {
     if (direction === "zone_to_zone" && dropoffZoneId) {
       return calculatePriceForInterZone(
@@ -374,7 +380,7 @@ export async function createBookingsFromInput(
         input.vehicleType,
       )
     }
-    return calculatePriceForZone(pickupZoneId, input.vehicleType)
+    return calculatePriceForZone(pickupZoneId, input.vehicleType, legDateTime)
   }
 
   async function createLeg({
@@ -406,6 +412,7 @@ export async function createBookingsFromInput(
       direction,
       legZoneId,
       legToZoneId,
+      pickupDateTime,
     )
     // Round-trip overrides already include the seat add-on (split across legs).
     const totalPrice =
@@ -422,9 +429,10 @@ export async function createBookingsFromInput(
 
     const referenceCode = await generateUniqueReferenceCode()
     const pickupPin = await generateUniquePickupPin()
-    const flightNumber = input.flightNumber
-      ? normalizeFlightNumber(input.flightNumber)
-      : ""
+    const flightNumber =
+      input.flightNumber && !input.flightNumberUnknown
+        ? normalizeFlightNumber(input.flightNumber)
+        : ""
 
     const driverNotes = input.driverNotes?.trim() ?? ""
 
@@ -455,6 +463,15 @@ export async function createBookingsFromInput(
     }
     if (bookedForOther && passengerName) {
       noteParts.push(`Passenger: ${passengerName}.`)
+    }
+    if (
+      input.flightNumberUnknown &&
+      !flightNumber &&
+      direction !== "zone_to_zone"
+    ) {
+      noteParts.push(
+        "Flight number not provided yet — passenger to share before pickup.",
+      )
     }
     if (seatNotes) noteParts.push(seatNotes)
     if (driverNotes) noteParts.push(`Driver notes: ${driverNotes}`)
@@ -586,37 +603,14 @@ export async function createBookingsFromInput(
   const createdBookings: CreatedBookingSummary[] = []
 
   if (isRoundTrip) {
-    const oneWay = await priceForLeg(
-      input.direction,
-      zone.id,
-      toZone?.id ?? null,
-    )
-    const combined = round2(
-      computeTripTotal(oneWay, true, roundTripDiscountPercent) + seatAddon,
-    )
-    // Split combined round-trip total evenly across both legs for ledger clarity.
-    const legPrice = round2(combined / 2)
-
-    const first = await createLeg({
-      direction: input.direction,
-      pickupAddress: input.pickupAddress,
-      pickup: pickupCoords,
-      dropoffAddress: input.dropoffAddress,
-      dropoff: dropoffCoords,
-      pickupDateTime,
-      isRoundTrip,
-      roundTripId,
-      priceOverride: legPrice,
-      legZoneId: zone.id,
-      legToZoneId: toZone?.id ?? null,
-    })
-    createdBookings.push(first)
-
     let returnPickupDateTime: Date
     if (input.returnDateTime) {
       returnPickupDateTime = new Date(input.returnDateTime)
       if (Number.isNaN(returnPickupDateTime.getTime())) {
         throw new Error("Invalid returnDateTime.")
+      }
+      if (returnPickupDateTime.getTime() <= pickupDateTime.getTime()) {
+        throw new Error("Invalid returnDateTime: return must be after pickup.")
       }
     } else {
       returnPickupDateTime = new Date(
@@ -636,6 +630,42 @@ export async function createBookingsFromInput(
     const returnToZoneId =
       input.direction === "zone_to_zone" ? zone.id : null
 
+    const [outboundOneWay, returnOneWay] = await Promise.all([
+      priceForLeg(input.direction, zone.id, toZone?.id ?? null, pickupDateTime),
+      priceForLeg(
+        returnDirection,
+        returnZoneId,
+        returnToZoneId,
+        returnPickupDateTime,
+      ),
+    ])
+    const combined = round2(
+      computeTripTotal(
+        outboundOneWay,
+        true,
+        roundTripDiscountPercent,
+        returnOneWay,
+      ) + seatAddon,
+    )
+    // Split combined round-trip total cleanly across both legs for ledger clarity.
+    const leg1Price = round2(combined / 2)
+    const leg2Price = round2(combined - leg1Price)
+
+    const first = await createLeg({
+      direction: input.direction,
+      pickupAddress: input.pickupAddress,
+      pickup: pickupCoords,
+      dropoffAddress: input.dropoffAddress,
+      dropoff: dropoffCoords,
+      pickupDateTime,
+      isRoundTrip,
+      roundTripId,
+      priceOverride: leg1Price,
+      legZoneId: zone.id,
+      legToZoneId: toZone?.id ?? null,
+    })
+    createdBookings.push(first)
+
     const second = await createLeg({
       direction: returnDirection,
       pickupAddress: input.dropoffAddress,
@@ -645,7 +675,7 @@ export async function createBookingsFromInput(
       pickupDateTime: returnPickupDateTime,
       isRoundTrip,
       roundTripId,
-      priceOverride: legPrice,
+      priceOverride: leg2Price,
       legZoneId: returnZoneId,
       legToZoneId: returnToZoneId,
     })

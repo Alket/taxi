@@ -143,6 +143,7 @@ export function DetailsStep() {
   const isRoundTrip = useBookingStore((s) => s.isRoundTrip)
   const returnDateTime = useBookingStore((s) => s.returnDateTime)
   const flightNumber = useBookingStore((s) => s.flightNumber)
+  const flightNumberUnknown = useBookingStore((s) => s.flightNumberUnknown)
   const requireFlightNumber = direction !== "zone_to_zone"
   const customer = useBookingStore((s) => s.customer)
   const bookedForOther = useBookingStore((s) => s.bookedForOther)
@@ -207,6 +208,7 @@ export function DetailsStep() {
         useBookingStore.getState().pickupDateTime,
       ),
       flightNumber: flightNumber || "",
+      flightNumberUnknown: requireFlightNumber ? flightNumberUnknown : false,
       bookedForOther,
       name: customer.name,
       email: customer.email,
@@ -234,6 +236,7 @@ export function DetailsStep() {
 
   const watchedBookedForOther = watch("bookedForOther")
   const watchedPassengerNoEmail = watch("passengerNoEmail")
+  const watchedFlightNumberUnknown = watch("flightNumberUnknown")
 
   React.useEffect(() => {
     const subscription = watch((values) => {
@@ -243,6 +246,8 @@ export function DetailsStep() {
           : ""
       const forOther = Boolean(values.bookedForOther)
       const noEmail = Boolean(values.passengerNoEmail)
+      const flightUnknown =
+        requireFlightNumber && Boolean(values.flightNumberUnknown)
       const pPhone =
         forOther &&
         values.passengerPhoneCountryCode &&
@@ -254,9 +259,10 @@ export function DetailsStep() {
           : ""
 
       patch({
-        flightNumber: normalizeFlightNumber(
-          (values.flightNumber ?? "").toString(),
-        ),
+        flightNumber: flightUnknown
+          ? ""
+          : normalizeFlightNumber((values.flightNumber ?? "").toString()),
+        flightNumberUnknown: flightUnknown,
         bookedForOther: forOther,
         customer: {
           name: (values.name ?? "").toString(),
@@ -279,7 +285,7 @@ export function DetailsStep() {
       })
     })
     return () => subscription.unsubscribe()
-  }, [watch, patch])
+  }, [watch, patch, requireFlightNumber])
 
   useBookingFieldFocusListener("flightNumber", () => {
     void trigger("flightNumber")
@@ -355,15 +361,66 @@ export function DetailsStep() {
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="next"
-          aria-required={requireFlightNumber || undefined}
+          disabled={requireFlightNumber && watchedFlightNumberUnknown}
+          aria-required={
+            requireFlightNumber && !watchedFlightNumberUnknown
+              ? true
+              : undefined
+          }
           aria-invalid={errors.flightNumber ? true : undefined}
-          className="h-12 border-border shadow-none transition-all focus:border-brand-accent focus:ring-0"
+          className={cn(
+            "h-12 border-border shadow-none transition-all focus:border-brand-accent focus:ring-0",
+            requireFlightNumber && watchedFlightNumberUnknown && "opacity-50",
+          )}
           {...register("flightNumber")}
         />
+        {requireFlightNumber ? (
+          <div className="flex items-start gap-3 pt-1">
+            <Controller
+              control={control}
+              name="flightNumberUnknown"
+              render={({ field }) => (
+                <>
+                  <Checkbox
+                    checked={field.value}
+                    onCheckedChange={(checked) => {
+                      const on = Boolean(checked)
+                      field.onChange(on)
+                      if (on) {
+                        setValue("flightNumber", "", {
+                          shouldValidate: false,
+                        })
+                        clearErrors("flightNumber")
+                      }
+                    }}
+                    className="mt-2 border-border data-checked:border-brand-accent data-checked:bg-brand-accent"
+                  />
+                  <CheckboxText
+                    onToggle={() => {
+                      const on = !field.value
+                      field.onChange(on)
+                      if (on) {
+                        setValue("flightNumber", "", {
+                          shouldValidate: false,
+                        })
+                        clearErrors("flightNumber")
+                      }
+                    }}
+                    className="min-w-0 flex-1 cursor-pointer py-1.5 text-left text-sm font-semibold text-brand touch-manipulation"
+                  >
+                    {tr("book.flightNumberUnknown")}
+                  </CheckboxText>
+                </>
+              )}
+            />
+          </div>
+        ) : null}
         <FieldError message={errors.flightNumber?.message} />
         <p className="text-[11px] text-muted-foreground">
           {requireFlightNumber
-            ? tr("book.flightNumberHint")
+            ? watchedFlightNumberUnknown
+              ? tr("book.flightNumberUnknownHint")
+              : tr("book.flightNumberHint")
             : "Optional for city-to-city transfers."}
         </p>
       </div>

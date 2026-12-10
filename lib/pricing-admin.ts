@@ -1,4 +1,9 @@
-import type { InterZoneFare, PricingRule, Zone } from "@/lib/types"
+import type {
+  InterZoneFare,
+  PricingRule,
+  Zone,
+  ZoneSeasonalPrice,
+} from "@/lib/types"
 import { canonicalZonePair } from "@/lib/pricing"
 
 function toNumber(value: unknown): number {
@@ -57,6 +62,32 @@ export function serializeInterZoneFare(fare: {
     minFare: toNumber(fare.minFare),
     currency: fare.currency,
     active: fare.active,
+  }
+}
+
+export function serializeSeasonalPrice(row: {
+  id: string
+  zoneId: string
+  vehicleType: ZoneSeasonalPrice["vehicleType"]
+  name: string
+  startDate: string
+  endDate: string
+  price: unknown
+  currency: string
+  active: boolean
+  zone: { name: string }
+}): ZoneSeasonalPrice {
+  return {
+    id: row.id,
+    zoneId: row.zoneId,
+    zoneName: row.zone.name,
+    vehicleType: row.vehicleType,
+    name: row.name,
+    startDate: row.startDate,
+    endDate: row.endDate,
+    price: toNumber(row.price),
+    currency: row.currency,
+    active: row.active,
   }
 }
 

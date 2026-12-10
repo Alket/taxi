@@ -70,6 +70,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { cn } from "@/lib/utils"
+import { SeasonalPricingPanel } from "@/components/pricing/seasonal-pricing-panel"
 
 const VEHICLE_TYPES = Object.keys(VEHICLE_LABELS) as VehicleType[]
 const VEHICLE_ITEMS = Object.fromEntries(
@@ -419,6 +420,14 @@ export function PricingView() {
             </CardContent>
           </Card>
         </div>
+
+        <SeasonalPricingPanel
+          zones={zones}
+          baseRules={allRules}
+          selectedZoneId={zoneFilter}
+          canManage={isAdmin}
+          canDelete={canDelete}
+        />
 
         <CityCorridorsPanel
           zones={zones}

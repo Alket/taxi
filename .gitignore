@@ -46,4 +46,5 @@ backups/*.sql
 backups/*.sql.gz
 backups/*.dump
 chatgpt-geo-optimization-plan.md
+google-ads-analytics-report*.txt
 *:Zone.Identifier

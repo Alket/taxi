@@ -122,12 +122,15 @@ export function TripOptions() {
     setCalendarOpen(true)
   })
 
-  const oneWayPrice =
+  const activeQuote =
     vehicleType && vehicleQuotes[vehicleType]
-      ? vehicleQuotes[vehicleType]!.price
+      ? vehicleQuotes[vehicleType]!
       : null
+  const oneWayPrice = activeQuote ? activeQuote.price : null
   const combinedBeforeDiscount =
-    oneWayPrice != null && isRoundTrip ? oneWayPrice * 2 : null
+    oneWayPrice != null && isRoundTrip
+      ? oneWayPrice + (activeQuote?.returnPrice ?? oneWayPrice)
+      : null
 
   function setRoundTrip(enabled: boolean) {
     patch({

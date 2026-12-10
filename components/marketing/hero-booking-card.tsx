@@ -147,6 +147,8 @@ async function fetchVehicleQuote(body: {
   vehicleType: VehicleType
   zoneId: string
   toZoneId?: string | null
+  pickupDateTime?: string | null
+  returnDateTime?: string | null
 }) {
   const res = await fetch("/api/pricing/quote", {
     method: "POST",
@@ -166,6 +168,7 @@ async function fetchVehicleQuote(body: {
   return data as {
     vehicleType: VehicleType
     price: number
+    returnPrice?: number | null
     distanceKm: number
     durationMin: number
   }
@@ -403,6 +406,8 @@ export function HeroBookingCard() {
           vehicleType,
           zoneId,
           toZoneId: dir === "zone_to_zone" ? toZoneId : null,
+          pickupDateTime: state.pickupDateTime,
+          returnDateTime: state.isRoundTrip ? state.returnDateTime : null,
         }),
       ),
     )
@@ -415,6 +420,7 @@ export function HeroBookingCard() {
       if (result.status === "fulfilled") {
         vehicleQuotes[vehicleType] = {
           price: result.value.price,
+          returnPrice: result.value.returnPrice ?? null,
           distanceKm: result.value.distanceKm,
           durationMin: result.value.durationMin,
         }
@@ -480,6 +486,9 @@ export function HeroBookingCard() {
     selectedZoneId,
     selectedToZoneId,
     selectedAirportIata,
+    pickupDateTime,
+    isRoundTrip,
+    returnDateTime,
     loadQuotes,
   ])
 

@@ -274,6 +274,7 @@ export function BookingShell({
       direction: state.direction ?? undefined,
       vehicle_type: state.vehicleType ?? undefined,
       is_round_trip: state.isRoundTrip,
+      flight_number_unknown: state.flightNumberUnknown,
       value: state.quotedPrice ?? undefined,
       currency: "EUR",
     })

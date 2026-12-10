@@ -59,6 +59,7 @@ type BookingConfig = {
 type QuoteResponse = {
   vehicleType: VehicleType
   price: number
+  returnPrice?: number | null
   distanceKm: number
   durationMin: number
 }
@@ -68,6 +69,8 @@ async function fetchVehicleQuote(body: {
   vehicleType: VehicleType
   zoneId: string
   toZoneId?: string | null
+  pickupDateTime?: string | null
+  returnDateTime?: string | null
 }): Promise<QuoteResponse> {
   const res = await fetch("/api/pricing/quote", {
     method: "POST",
@@ -101,6 +104,8 @@ export function RouteStep({
   const pickup = useBookingStore((s) => s.pickup)
   const dropoff = useBookingStore((s) => s.dropoff)
   const pickupDateTime = useBookingStore((s) => s.pickupDateTime)
+  const isRoundTrip = useBookingStore((s) => s.isRoundTrip)
+  const returnDateTime = useBookingStore((s) => s.returnDateTime)
   const quoteStatus = useBookingStore((s) => s.quoteStatus)
   const quoteError = useBookingStore((s) => s.quoteError)
   const vehicleType = useBookingStore((s) => s.vehicleType)
@@ -252,6 +257,8 @@ export function RouteStep({
           vehicleType: vt,
           zoneId,
           toZoneId: dir === "zone_to_zone" ? toZoneId : null,
+          pickupDateTime: state.pickupDateTime,
+          returnDateTime: state.isRoundTrip ? state.returnDateTime : null,
         }),
       ),
     )
@@ -264,6 +271,7 @@ export function RouteStep({
       if (result.status === "fulfilled") {
         vehicleQuotes[vt] = {
           price: result.value.price,
+          returnPrice: result.value.returnPrice ?? null,
           distanceKm: result.value.distanceKm,
           durationMin: result.value.durationMin,
         }
@@ -330,6 +338,9 @@ export function RouteStep({
     selectedZoneId,
     selectedToZoneId,
     selectedAirportIata,
+    pickupDateTime,
+    isRoundTrip,
+    returnDateTime,
     loadQuotes,
   ])
 
