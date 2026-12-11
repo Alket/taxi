@@ -39,8 +39,11 @@ if(/^(\\/(it|de|pl|tr|uk|ru|en))?\\/(admin|driver|my-booking|bookings|book\\/(co
 if(/[?&](token|email|payment_intent_client_secret)=/i.test(c.location.search||""))return;
 c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
 c[a]('consentv2',{ad_Storage:'denied',analytics_Storage:'denied'});
-function load(){t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i+"?ref=bwt";y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);}
-if(l.readyState==='complete'){load();}else{c.addEventListener('load',load,{once:true});}
+var d=0,tm,ev=['pointerdown','touchstart','keydown','scroll','mousemove','wheel'];
+function load(){if(d)return;d=1;if(tm)clearTimeout(tm);for(var k=0;k<ev.length;k++)c.removeEventListener(ev[k],load);t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i+"?ref=bwt";y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);}
+for(var k=0;k<ev.length;k++)c.addEventListener(ev[k],load,{passive:true,once:true});
+function arm(){if(!d)tm=setTimeout(load,6000);}
+if(l.readyState==='complete'){arm();}else{c.addEventListener('load',arm,{once:true});}
 })(window, document, "clarity", "script", ${JSON.stringify(id)});`
 
   return (

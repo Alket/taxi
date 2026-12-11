@@ -1,6 +1,5 @@
 "use client"
 
-import Script from "next/script"
 import { usePathname } from "next/navigation"
 import { useEffect, useState, useSyncExternalStore } from "react"
 
@@ -121,6 +120,92 @@ export function GoogleTagManager({
   const [bootstrapped, setBootstrapped] = useState(false)
 
   useEffect(() => {
+    if (!id || staff) return
+
+    ensureGtag()
+    window.gtag?.("consent", "default", {
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied",
+      analytics_storage: "denied",
+      functionality_storage: "granted",
+      security_storage: "granted",
+      wait_for_update: 500,
+    })
+    window.gtag?.("set", "ads_data_redaction", true)
+    try {
+      const u = new URL(window.location.href)
+      let redacted = false
+      for (const k of ["token", "email", "payment_intent_client_secret"]) {
+        if (u.searchParams.has(k)) {
+          u.searchParams.delete(k)
+          redacted = true
+        }
+      }
+      if (redacted) {
+        window.gtag?.("set", { page_location: u.toString() })
+      }
+    } catch {
+      /* invalid URL */
+    }
+    setBootstrapped(true)
+
+    if (document.getElementById("google-tag-manager-src")) return
+
+    let loaded = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const events: (keyof WindowEventMap)[] = [
+      "pointerdown",
+      "touchstart",
+      "keydown",
+      "scroll",
+      "mousemove",
+      "wheel",
+    ]
+
+    const cleanup = () => {
+      if (timer !== undefined) clearTimeout(timer)
+      for (const ev of events) {
+        window.removeEventListener(ev, loadGtm)
+      }
+      window.removeEventListener("load", scheduleFallback)
+    }
+
+    function loadGtm() {
+      if (loaded) return
+      loaded = true
+      cleanup()
+      if (document.getElementById("google-tag-manager-src")) return
+      window.dataLayer = window.dataLayer || []
+      window.dataLayer.push({
+        "gtm.start": Date.now(),
+        event: "gtm.js",
+      })
+      const script = document.createElement("script")
+      script.id = "google-tag-manager-src"
+      script.async = true
+      script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(id!)}`
+      document.head.appendChild(script)
+    }
+
+    function scheduleFallback() {
+      if (loaded) return
+      timer = setTimeout(loadGtm, 6000)
+    }
+
+    for (const ev of events) {
+      window.addEventListener(ev, loadGtm, { passive: true, once: true })
+    }
+    if (document.readyState === "complete") {
+      scheduleFallback()
+    } else {
+      window.addEventListener("load", scheduleFallback, { once: true })
+    }
+
+    return cleanup
+  }, [id, staff])
+
+  useEffect(() => {
     if (!id || staff || !bootstrapped) return
     if (!consent?.decided) return
     applyGoogleConsentUpdate(consent)
@@ -128,60 +213,15 @@ export function GoogleTagManager({
 
   if (!id || staff) return null
 
-  // Consent defaults MUST run before gtm.js. wait_for_update gives the client
-  // a moment to read stored consent and call consent update.
-  const bootstrap = `
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    window.gtag = gtag;
-    gtag('consent', 'default', {
-      ad_storage: 'denied',
-      ad_user_data: 'denied',
-      ad_personalization: 'denied',
-      analytics_storage: 'denied',
-      functionality_storage: 'granted',
-      security_storage: 'granted',
-      wait_for_update: 500
-    });
-    gtag('set', 'ads_data_redaction', true);
-    try {
-      var u = new URL(window.location.href);
-      var redacted = false;
-      ['token', 'email', 'payment_intent_client_secret'].forEach(function(k) {
-        if (u.searchParams.has(k)) {
-          u.searchParams.delete(k);
-          redacted = true;
-        }
-      });
-      if (redacted) {
-        gtag('set', { page_location: u.toString() });
-      }
-    } catch (e) {}
-    (function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
-    new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
-    j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
-    'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
-    })(window,document,'script','dataLayer','${id}');
-  `
-
   return (
-    <>
-      <Script
-        id="google-tag-manager"
-        strategy="lazyOnload"
-        onReady={() => setBootstrapped(true)}
-      >
-        {bootstrap}
-      </Script>
-      <noscript>
-        <iframe
-          src={`https://www.googletagmanager.com/ns.html?id=${id}`}
-          height={0}
-          width={0}
-          style={{ display: "none", visibility: "hidden" }}
-          title="Google Tag Manager"
-        />
-      </noscript>
-    </>
+    <noscript>
+      <iframe
+        src={`https://www.googletagmanager.com/ns.html?id=${id}`}
+        height={0}
+        width={0}
+        style={{ display: "none", visibility: "hidden" }}
+        title="Google Tag Manager"
+      />
+    </noscript>
   )
 }

@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState, type ReactNode, type Ref } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode, type Ref } from "react"
 import useEmblaCarousel from "embla-carousel-react"
 import type { EmblaCarouselType, EmblaOptionsType } from "embla-carousel"
 
@@ -27,13 +27,47 @@ const DEFAULT_OPTIONS: EmblaOptionsType = {
 }
 
 export function useMarketingCarousel(options?: EmblaOptionsType) {
-  const [emblaRef, emblaApi] = useEmblaCarousel({
+  const [isNearViewport, setIsNearViewport] = useState(false)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+  const [emblaHookRef, emblaApi] = useEmblaCarousel({
     ...DEFAULT_OPTIONS,
     ...options,
+    active: isNearViewport,
   })
   const [canScroll, setCanScroll] = useState(false)
   const [canScrollPrev, setCanScrollPrev] = useState(false)
   const [canScrollNext, setCanScrollNext] = useState(false)
+
+  const emblaRef = useCallback(
+    (node: HTMLDivElement | null) => {
+      containerRef.current = node
+      emblaHookRef(node)
+    },
+    [emblaHookRef],
+  )
+
+  // Activate Embla only once the carousel is near the viewport so below-the-fold
+  // carousels do not trigger forced reflows (offsetWidth) during initial hydration.
+  useEffect(() => {
+    if (isNearViewport) return
+    const node = containerRef.current
+    if (!node) return
+    if (typeof IntersectionObserver === "undefined") {
+      setIsNearViewport(true)
+      return
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setIsNearViewport(true)
+          io.disconnect()
+        }
+      },
+      { rootMargin: "300px 0px" },
+    )
+    io.observe(node)
+    return () => io.disconnect()
+  }, [isNearViewport])
 
   const sync = useCallback((api: EmblaCarouselType) => {
     setCanScroll(api.canScrollPrev() || api.canScrollNext())
@@ -42,7 +76,7 @@ export function useMarketingCarousel(options?: EmblaOptionsType) {
   }, [])
 
   useEffect(() => {
-    if (!emblaApi) return
+    if (!emblaApi || !isNearViewport) return
     sync(emblaApi)
     emblaApi.on("reInit", sync)
     emblaApi.on("select", sync)
@@ -50,7 +84,7 @@ export function useMarketingCarousel(options?: EmblaOptionsType) {
       emblaApi.off("reInit", sync)
       emblaApi.off("select", sync)
     }
-  }, [emblaApi, sync])
+  }, [emblaApi, isNearViewport, sync])
 
   const scrollPrev = useCallback(() => {
     emblaApi?.scrollPrev()

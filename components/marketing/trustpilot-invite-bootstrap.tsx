@@ -15,8 +15,11 @@ export function TrustpilotInviteBootstrap({
   if (!key) return null
 
   const register = `(function(w,d,s,r,n){w.TrustpilotObject=n;w[n]=w[n]||function(){(w[n].q=w[n].q||[]).push(arguments)};
-function load(){var a=d.createElement(s);a.async=1;a.src=r;a.type='text/java'+s;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(a,f);}
-if(d.readyState==='complete'){load();}else{w.addEventListener('load',load,{once:true});}})(window,document,'script','https://invitejs.trustpilot.com/tp.min.js','tp');
+var done=0,tm,ev=['pointerdown','touchstart','keydown','scroll','mousemove','wheel'];
+function load(){if(done)return;done=1;if(tm)clearTimeout(tm);for(var k=0;k<ev.length;k++)w.removeEventListener(ev[k],load);var a=d.createElement(s);a.async=1;a.src=r;a.type='text/java'+s;var f=d.getElementsByTagName(s)[0];f.parentNode.insertBefore(a,f);}
+for(var k=0;k<ev.length;k++)w.addEventListener(ev[k],load,{passive:true,once:true});
+function arm(){if(!done)tm=setTimeout(load,6000);}
+if(d.readyState==='complete'){arm();}else{w.addEventListener('load',arm,{once:true});}})(window,document,'script','https://invitejs.trustpilot.com/tp.min.js','tp');
 tp('register', ${JSON.stringify(key)});`
 
   return (
