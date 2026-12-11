@@ -890,11 +890,16 @@ export function HeroDateTimePicker({
             align="start"
             sideOffset={8}
             collisionPadding={12}
+            collisionAvoidance={{
+              side: "shift",
+              align: "shift",
+              fallbackAxisSide: "none",
+            }}
             className="isolate z-[210]"
           >
             <PopoverPrimitive.Popup
               className={cn(
-                "brand-frontend max-h-[min(calc(100dvh-1.5rem),var(--available-height))] origin-(--transform-origin) overflow-y-auto overscroll-contain rounded-2xl border border-border bg-brand-surface p-4 text-[color:var(--brand-ink)] shadow-[0_20px_60px_rgba(0,0,0,0.2)] outline-none",
+                "brand-frontend max-h-[calc(100dvh-1.5rem)] origin-(--transform-origin) overflow-y-auto overscroll-contain rounded-2xl border border-border bg-brand-surface p-4 text-[color:var(--brand-ink)] shadow-[0_20px_60px_rgba(0,0,0,0.2)] outline-none",
                 "data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 duration-100",
                 variant === "compact"
                   ? "w-[min(18.5rem,calc(100vw-1.5rem))]"
