@@ -251,6 +251,9 @@ function CalendarPanel({
   const cells: (number | null)[] = []
   for (let i = 0; i < firstDow; i++) cells.push(null)
   for (let d = 1; d <= totalDays; d++) cells.push(d)
+  // Keep a fixed 6-week (42-cell) grid so the desktop popover height stays
+  // constant across months and doesn't flip between top and bottom on month change.
+  while (cells.length < 42) cells.push(null)
 
   function slotIso(h: number, m: number) {
     return zonedWallTimeToIso(
@@ -584,7 +587,13 @@ function CalendarPanel({
       <div className={cn("mt-1 grid grid-cols-7 gap-0.5", sheet && "gap-1")}>
         {cells.map((day, idx) => {
           if (day == null) {
-            return <div key={`e-${idx}`} className={sheet ? "h-10 sm:h-11" : "h-9"} />
+            return (
+              <div
+                key={`e-${idx}`}
+                aria-hidden
+                className={sheet ? "h-10 sm:h-11" : "h-9"}
+              />
+            )
           }
           const date = new Date(year, month, day)
           const disabled = date < today
