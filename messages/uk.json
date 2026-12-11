@@ -387,7 +387,7 @@
   "transfer.faqHeading": "FAQ маршруту",
   "transfer.relatedHeading": "Схожі трансфери",
   "transfer.relatedText": "Інші популярні маршрути з аеропорту Тирани.",
-  "transfer.relatedAnchor": "забронювати приватний трансфер з аеропорту Тирани до {destination}",
+  "transfer.relatedAnchor": "Забронювати приватний трансфер з аеропорту Тирани до {destination}",
   "transfer.fixedFromCash": "Від €{price} фіксовано · оплата готівкою після прибуття",
   "transfer.whyBook": "Чому бронювати з Landed",
   "book.toLabel": "Куди",

@@ -387,7 +387,7 @@
   "transfer.faqHeading": "FAQ sul percorso",
   "transfer.relatedHeading": "Transfer correlati",
   "transfer.relatedText": "Altri percorsi popolari dall'aeroporto di Tirana.",
-  "transfer.relatedAnchor": "prenota un transfer privato dall'aeroporto di Tirana a {destination}",
+  "transfer.relatedAnchor": "Prenota un transfer privato dall'aeroporto di Tirana a {destination}",
   "transfer.fixedFromCash": "Fisso da €{price} · paga in contanti all'arrivo",
   "transfer.whyBook": "Perché prenotare con Landed",
   "book.toLabel": "A",

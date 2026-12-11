@@ -387,7 +387,7 @@
   "transfer.faqHeading": "FAQ trasy",
   "transfer.relatedHeading": "Powiązane transfery",
   "transfer.relatedText": "Inne popularne trasy z lotniska Tirana.",
-  "transfer.relatedAnchor": "zarezerwuj prywatny transfer z lotniska Tirana do {destination}",
+  "transfer.relatedAnchor": "Zarezerwuj prywatny transfer z lotniska Tirana do {destination}",
   "transfer.fixedFromCash": "Od €{price} stała cena · płatność gotówką po przyjeździe",
   "transfer.whyBook": "Dlaczego rezerwować z Landed",
   "book.toLabel": "Dokąd",

@@ -387,7 +387,7 @@
   "transfer.faqHeading": "FAQ маршрута",
   "transfer.relatedHeading": "Похожие трансферы",
   "transfer.relatedText": "Другие популярные маршруты из аэропорта Тираны.",
-  "transfer.relatedAnchor": "забронировать частный трансфер из аэропорта Тираны в {destination}",
+  "transfer.relatedAnchor": "Забронировать частный трансфер из аэропорта Тираны в {destination}",
   "transfer.fixedFromCash": "От €{price} фиксировано · оплата наличными по прибытии",
   "transfer.whyBook": "Почему бронировать с Landed",
   "book.toLabel": "Куда",
