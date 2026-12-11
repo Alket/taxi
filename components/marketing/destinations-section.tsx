@@ -151,7 +151,7 @@ export function DestinationsSection({
 
         {scrollSnaps.length > 1 ? (
           <div
-            className="mt-6 flex items-center justify-center gap-1"
+            className="mt-6 hidden flex-wrap items-center justify-center gap-1 md:flex"
             role="group"
             aria-label="Carousel pagination"
           >

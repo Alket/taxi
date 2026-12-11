@@ -28,13 +28,13 @@ export function BookingStepIndicator() {
               key={step}
               className={cn("flex items-center", !isLast && "min-w-0 flex-1")}
             >
-              <div className="flex items-center gap-2.5 sm:gap-3">
+              <div className="flex items-center gap-1.5 sm:gap-3">
                 <span
                   className={cn(
-                    "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-bold transition-colors sm:size-9 sm:text-sm",
+                    "flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold transition-colors sm:size-9 sm:text-sm",
                     complete && "bg-brand-accent text-white",
                     active &&
-                      "bg-brand-accent text-white ring-4 ring-brand-accent/20",
+                      "bg-brand-accent text-white ring-2 ring-brand-accent/20 sm:ring-4",
                     !complete &&
                       !active &&
                       "border border-border bg-brand-surface text-muted-foreground",
@@ -42,14 +42,14 @@ export function BookingStepIndicator() {
                   aria-current={active ? "step" : undefined}
                 >
                   {complete ? (
-                    <CheckIcon className="size-3.5 sm:size-4" strokeWidth={2.5} />
+                    <CheckIcon className="size-3 sm:size-4" strokeWidth={2.5} />
                   ) : (
                     step
                   )}
                 </span>
                 <span
                   className={cn(
-                    "text-sm font-bold tracking-tight sm:text-[15px]",
+                    "text-xs font-bold tracking-tight sm:text-[15px]",
                     active || complete ? "text-brand" : "text-muted-foreground",
                   )}
                 >
@@ -59,7 +59,7 @@ export function BookingStepIndicator() {
 
               {!isLast && (
                 <div
-                  className="mx-3 h-0.5 min-w-6 flex-1 rounded-full bg-border sm:mx-5"
+                  className="mx-2 h-0.5 min-w-4 flex-1 rounded-full bg-border sm:mx-5 sm:min-w-6"
                   aria-hidden
                 >
                   <div

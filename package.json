@@ -16,6 +16,7 @@
     "test:i18n-pack": "tsx scripts/qa-i18n-pack.ts",
     "test:destination-sheet": "tsx scripts/qa-destination-sheet-scroll.ts",
     "test:booking": "tsx scripts/smoke-booking-flow.ts",
+    "test:booking-datetime": "tsx scripts/qa-booking-datetime.ts",
     "test:booking-e2e": "tsx scripts/qa-booking-e2e.ts",
     "test:booking-matrix": "tsx scripts/qa-booking-matrix.ts",
     "test:abandoned-checkout": "tsx scripts/qa-abandoned-checkout.ts",

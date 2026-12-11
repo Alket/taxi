@@ -103,6 +103,9 @@ export function TripOptions() {
   const pickupDateTime = useBookingStore((s) => s.pickupDateTime)
   const quotedPrice = useBookingStore((s) => s.quotedPrice)
   const startedFromHero = useBookingStore((s) => s.startedFromHero)
+  const startedRoundTripFromHero = useBookingStore(
+    (s) => s.startedRoundTripFromHero,
+  )
   const patch = useBookingStore((s) => s.patch)
 
   const { data: config } = useSWR<BookingConfig>("/api/booking/config", fetcher)
@@ -140,9 +143,16 @@ export function TripOptions() {
     if (!enabled) setReturnDateError(null)
   }
 
+  const showPartySteppers = !startedFromHero
+  const showRoundTrip = !(startedFromHero && startedRoundTripFromHero && isRoundTrip)
+
+  if (!showPartySteppers && !showRoundTrip) {
+    return null
+  }
+
   return (
     <div className="flex flex-col gap-6">
-      {!startedFromHero && (
+      {showPartySteppers && (
         <div
           className="grid gap-2 md:grid-cols-2"
           data-booking-field="passengers"
@@ -166,6 +176,7 @@ export function TripOptions() {
         </div>
       )}
 
+      {showRoundTrip && (
       <div className="flex flex-col gap-3 rounded-xl border p-3.5">
         <div className="flex items-center justify-between gap-3">
           <label
@@ -206,6 +217,7 @@ export function TripOptions() {
                   patch({ returnDateTime: iso })
                   setReturnDateError(null)
                 }}
+                title={tr("book.returnDateTime")}
                 minDate={
                   pickupDateTime ? new Date(pickupDateTime) : new Date()
                 }
@@ -264,6 +276,7 @@ export function TripOptions() {
           </div>
         )}
       </div>
+      )}
     </div>
   )
 }

@@ -103,6 +103,7 @@ export default function ContinueBookingPage() {
           createdDepositAmount: data.depositAmount,
           createdCurrency: data.currency,
           startedFromHero: false,
+          startedRoundTripFromHero: false,
           currentStep: 2,
         })
         setStep(2)

@@ -682,6 +682,7 @@ export function HeroBookingCard() {
           enabledTypes,
         ),
         startedFromHero: true,
+        startedRoundTripFromHero: latest.isRoundTrip,
       })
       setStep(1)
       trackConversionEvent("quote_started", { location: "hero" })
@@ -944,6 +945,7 @@ export function HeroBookingCard() {
               onOpenChange={requestReturnCalendar}
               onChange={(iso) => patch({ returnDateTime: iso })}
               onAfterConfirm={openPassengersAfterCalendar}
+              title={tr("book.returnDateTime")}
               minDate={
                 pickupDateTime ? new Date(pickupDateTime) : new Date()
               }

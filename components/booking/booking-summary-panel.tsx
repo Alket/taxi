@@ -659,6 +659,7 @@ export function SummaryEditDialog({
                 </Label>
                 <HeroDateTimePicker
                   inDialog
+                  title={tr("book.returnDateTime")}
                   value={draftReturnDateTime}
                   open={returnCalendarOpen}
                   onOpenChange={(next) => {

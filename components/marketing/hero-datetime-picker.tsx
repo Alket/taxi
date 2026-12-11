@@ -3,6 +3,7 @@
 import * as React from "react"
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover"
 import {
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
 } from "lucide-react"
@@ -75,10 +76,100 @@ type HeroDateTimePickerProps = {
   trigger?: React.ReactNode
   minDate?: Date
   variant?: "hero" | "compact"
+  /** Optional mobile sheet heading (defaults to "Pickup date & time"). */
+  title?: string
   /** Opens calendar in a sheet above dialogs (fixes scroll when nested in modals). */
   inDialog?: boolean
   /** Called after Confirm — open the next sheet first so scroll-lock stays engaged. */
   onAfterConfirm?: () => void
+}
+
+const WHEEL_ITEM_HEIGHT = 40
+
+function MobileTimeWheelColumn({
+  items,
+  value,
+  onChange,
+  formatItem,
+  ariaLabel,
+}: {
+  items: number[]
+  value: number | null
+  onChange: (next: number) => void
+  formatItem: (n: number) => string
+  ariaLabel: string
+}) {
+  const listRef = React.useRef<HTMLDivElement>(null)
+  const ignoreScrollUntilRef = React.useRef(0)
+  const selectedIndex = value == null ? 0 : Math.max(0, items.indexOf(value))
+
+  React.useLayoutEffect(() => {
+    const el = listRef.current
+    if (!el) return
+    const targetTop = selectedIndex * WHEEL_ITEM_HEIGHT
+    if (Math.abs(el.scrollTop - targetTop) > 1) {
+      ignoreScrollUntilRef.current = performance.now() + 120
+      el.scrollTop = targetTop
+    }
+    // Sync scroll position on mount or when the available items list changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items.length, items[0]])
+
+  function handleScroll() {
+    if (performance.now() < ignoreScrollUntilRef.current) return
+    const el = listRef.current
+    if (!el || items.length === 0) return
+    const idx = Math.min(
+      items.length - 1,
+      Math.max(0, Math.round(el.scrollTop / WHEEL_ITEM_HEIGHT)),
+    )
+    const next = items[idx]
+    if (next !== undefined && next !== value) {
+      onChange(next)
+    }
+  }
+
+  function handleSelect(item: number, idx: number) {
+    onChange(item)
+    const el = listRef.current
+    if (!el) return
+    ignoreScrollUntilRef.current = performance.now() + 300
+    el.scrollTo({ top: idx * WHEEL_ITEM_HEIGHT, behavior: "smooth" })
+  }
+
+  return (
+    <div
+      ref={listRef}
+      role="listbox"
+      aria-label={ariaLabel}
+      onScroll={handleScroll}
+      className="relative z-10 h-[200px] flex-1 snap-y snap-mandatory overflow-y-auto overscroll-contain py-[80px] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    >
+      {items.map((item, idx) => {
+        const isSelected = item === value
+        const distance = Math.abs(idx - selectedIndex)
+        return (
+          <button
+            key={item}
+            type="button"
+            role="option"
+            aria-selected={isSelected}
+            onClick={() => handleSelect(item, idx)}
+            className={cn(
+              "flex h-10 w-full snap-center items-center justify-center text-base tabular-nums transition-colors touch-manipulation",
+              isSelected
+                ? "font-bold text-white"
+                : distance === 1
+                  ? "font-semibold text-brand/80"
+                  : "font-medium text-muted-foreground/45",
+            )}
+          >
+            {formatItem(item)}
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 function CalendarPanel({
@@ -121,9 +212,14 @@ function CalendarPanel({
     return raw === 60 ? 0 : raw
   })
   const [timeError, setTimeError] = React.useState<string | null>(null)
+  const [timePopoverOpen, setTimePopoverOpen] = React.useState(false)
+  const sheetScrollRef = React.useRef<HTMLDivElement>(null)
 
   React.useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setTimePopoverOpen(false)
+      return
+    }
     const base = value ? new Date(value) : earliest
     const safe = base.getTime() < earliest.getTime() ? earliest : base
     const wall = getZonedWallTime(safe)
@@ -138,6 +234,7 @@ function CalendarPanel({
       setMinute(null)
     }
     setTimeError(null)
+    setTimePopoverOpen(false)
   }, [open, value, earliest])
 
   const earliestWall = getZonedWallTime(earliest)
@@ -170,8 +267,12 @@ function CalendarPanel({
   }
 
   function confirm() {
+    setTimePopoverOpen(false)
     if (hour == null || minute == null) {
       setTimeError(tr("book.selectTime"))
+      if (sheet && hours.length > 0) {
+        toggleMobileTimePopover(true)
+      }
       return
     }
     let nextIso = slotIso(hour, minute)
@@ -243,74 +344,202 @@ function CalendarPanel({
       : "border-border focus:border-brand-accent",
   )
 
+  function toggleMobileTimePopover(forceOpen?: boolean) {
+    const nextOpen = forceOpen ?? !timePopoverOpen
+    if (nextOpen && hours.length > 0) {
+      if (hour == null) {
+        const defaultHour = hours.includes(12) ? 12 : hours[0]
+        const validMinutes = allMinutes.filter(
+          (m) => !isSlotDisabled(defaultHour, m),
+        )
+        setHour(defaultHour)
+        setMinute(validMinutes[0] ?? 0)
+        setTimeError(null)
+      } else if (minute == null) {
+        const validMinutes = allMinutes.filter((m) => !isSlotDisabled(hour, m))
+        setMinute(validMinutes[0] ?? 0)
+        setTimeError(null)
+      }
+    }
+    setTimePopoverOpen(nextOpen)
+  }
+
+  function handleMobileHourChange(nextHour: number) {
+    setHour(nextHour)
+    setTimeError(null)
+    const validMinutes = allMinutes.filter((m) => !isSlotDisabled(nextHour, m))
+    if (minute == null || !validMinutes.includes(minute)) {
+      setMinute(validMinutes[0] ?? 0)
+    }
+  }
+
+  function handleMobileMinuteChange(nextMinute: number) {
+    setMinute(nextMinute)
+    setTimeError(null)
+  }
+
+  const formattedTimeSlot =
+    hour != null && minute != null
+      ? `${formatHour24Option(hour)}:${String(minute).padStart(2, "0")}`
+      : "HH:MM"
+
   const timeAndConfirm = (
     <>
-      <div
-        className={cn(
-          "flex items-center justify-between",
-          !sheet && "mt-4 border-t border-border pt-3.5",
-        )}
-      >
-        <span className="text-sm font-bold text-brand">{tr("book.time")}</span>
-        <div className="flex items-center gap-1.5">
-          <select
-            aria-label="Hour"
-            aria-invalid={Boolean(timeError)}
-            className={timeSelectClass}
-            value={hour ?? ""}
-            onChange={(e) => {
-              const next = e.target.value
-              setHour(next === "" ? null : Number(next))
-              setMinute(null)
-              setTimeError(null)
-            }}
-          >
-            <option value="" disabled>
-              HH
-            </option>
-            {hours.map((h) => (
-              <option key={h} value={h}>
-                {formatHour24Option(h)}
-              </option>
-            ))}
-          </select>
-          <span className="font-bold text-muted-foreground">:</span>
-          <select
-            aria-label="Minute"
-            aria-invalid={Boolean(timeError)}
-            className={timeSelectClass}
-            value={minute ?? ""}
-            onChange={(e) => {
-              const next = e.target.value
-              setMinute(next === "" ? null : Number(next))
-              setTimeError(null)
-            }}
-          >
-            <option value="" disabled>
-              MM
-            </option>
-            {minutes.map((m) => (
-              <option key={m} value={m}>
-                {String(m).padStart(2, "0")}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+      {sheet ? (
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="block text-sm font-bold text-brand">
+              {tr("book.time")}
+            </span>
+            {timeError ? (
+              <p className="mt-0.5 text-[11px] font-semibold text-red-500">
+                {timeError}
+              </p>
+            ) : (
+              <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+                {tr("book.minNotice", { lead: MIN_PICKUP_LEAD_LABEL })}
+              </p>
+            )}
+          </div>
 
-      {timeError ? (
-        <p className="mt-2 text-[11px] font-semibold text-red-500">{timeError}</p>
+          <div className="relative shrink-0">
+            {timePopoverOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-20"
+                  aria-hidden
+                  onClick={() => setTimePopoverOpen(false)}
+                />
+                <div
+                  role="dialog"
+                  aria-label={tr("book.time")}
+                  className="absolute right-0 bottom-full z-30 mb-2.5 w-44 rounded-2xl border border-border bg-brand-surface p-2 shadow-[0_16px_48px_rgba(0,0,0,0.18)]"
+                >
+                  <div className="relative flex items-center">
+                    <div
+                      aria-hidden
+                      className="pointer-events-none absolute inset-x-0 top-1/2 z-0 flex h-10 -translate-y-1/2 items-center justify-center rounded-xl bg-brand-accent"
+                    >
+                      <span className="text-base font-bold text-white">:</span>
+                    </div>
+                    <MobileTimeWheelColumn
+                      items={hours}
+                      value={hour}
+                      onChange={handleMobileHourChange}
+                      formatItem={formatHour24Option}
+                      ariaLabel="Hour"
+                    />
+                    <span className="w-4 shrink-0" aria-hidden />
+                    <MobileTimeWheelColumn
+                      items={minutes}
+                      value={minute}
+                      onChange={handleMobileMinuteChange}
+                      formatItem={(m) => String(m).padStart(2, "0")}
+                      ariaLabel="Minute"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={timePopoverOpen}
+              aria-invalid={Boolean(timeError)}
+              disabled={hours.length === 0}
+              onClick={() => toggleMobileTimePopover()}
+              className={cn(
+                "relative z-30 inline-flex h-11 min-w-[6.75rem] items-center justify-between gap-2 rounded-xl border bg-muted px-3.5 text-base font-bold tabular-nums outline-none touch-manipulation transition-colors disabled:opacity-50",
+                hour != null && minute != null
+                  ? "text-brand"
+                  : "text-muted-foreground",
+                timeError
+                  ? "border-red-500"
+                  : timePopoverOpen
+                    ? "border-brand-accent ring-2 ring-brand-accent/20"
+                    : "border-border",
+              )}
+            >
+              <span>{formattedTimeSlot}</span>
+              <ChevronDownIcon
+                className={cn(
+                  "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+                  timePopoverOpen && "rotate-180 text-brand",
+                )}
+              />
+            </button>
+          </div>
+        </div>
       ) : (
-        <p className="mt-2 text-[11px] font-semibold text-muted-foreground">
-          {tr("book.minNotice", { lead: MIN_PICKUP_LEAD_LABEL })}
-        </p>
+        <>
+          <div className="mt-4 flex items-center justify-between border-t border-border pt-3.5">
+            <span className="text-sm font-bold text-brand">
+              {tr("book.time")}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <select
+                aria-label="Hour"
+                aria-invalid={Boolean(timeError)}
+                className={timeSelectClass}
+                value={hour ?? ""}
+                onChange={(e) => {
+                  const next = e.target.value
+                  setHour(next === "" ? null : Number(next))
+                  setMinute(null)
+                  setTimeError(null)
+                }}
+              >
+                <option value="" disabled>
+                  HH
+                </option>
+                {hours.map((h) => (
+                  <option key={h} value={h}>
+                    {formatHour24Option(h)}
+                  </option>
+                ))}
+              </select>
+              <span className="font-bold text-muted-foreground">:</span>
+              <select
+                aria-label="Minute"
+                aria-invalid={Boolean(timeError)}
+                className={timeSelectClass}
+                value={minute ?? ""}
+                onChange={(e) => {
+                  const next = e.target.value
+                  setMinute(next === "" ? null : Number(next))
+                  setTimeError(null)
+                }}
+              >
+                <option value="" disabled>
+                  MM
+                </option>
+                {minutes.map((m) => (
+                  <option key={m} value={m}>
+                    {String(m).padStart(2, "0")}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {timeError ? (
+            <p className="mt-2 text-[11px] font-semibold text-red-500">
+              {timeError}
+            </p>
+          ) : (
+            <p className="mt-2 text-[11px] font-semibold text-muted-foreground">
+              {tr("book.minNotice", { lead: MIN_PICKUP_LEAD_LABEL })}
+            </p>
+          )}
+        </>
       )}
 
       <Button
         type="button"
         className={cn(
           "mt-3 w-full rounded-xl bg-brand-accent text-sm font-bold text-white shadow-sm touch-manipulation transition-all hover:bg-brand-accent-hover",
-          sheet ? "h-12 shrink-0 text-base" : "h-11",
+          sheet ? "relative z-30 h-12 shrink-0 text-base" : "h-11",
         )}
         onClick={confirm}
         disabled={hours.length === 0}
@@ -370,6 +599,7 @@ function CalendarPanel({
                 setHour(null)
                 setMinute(null)
                 setTimeError(null)
+                setTimePopoverOpen(false)
               }}
               className={cn(
                 "mx-auto flex items-center justify-center rounded-full font-semibold transition-all touch-manipulation",
@@ -389,11 +619,121 @@ function CalendarPanel({
     </>
   )
 
+  const sheetMonths = React.useMemo(() => {
+    if (!sheet) return []
+    const startYear = today.getFullYear()
+    const startMonth = today.getMonth()
+    const selectedMonthOffset =
+      (selectedDay.getFullYear() - startYear) * 12 +
+      (selectedDay.getMonth() - startMonth)
+    const count = Math.max(12, selectedMonthOffset + 2)
+
+    return Array.from({ length: count }, (_, offset) => {
+      const mDate = new Date(startYear, startMonth + offset, 1)
+      const mYear = mDate.getFullYear()
+      const mMonth = mDate.getMonth()
+      const mFirstDow = mDate.getDay()
+      const mTotalDays = daysInMonth(mYear, mMonth)
+      const mCells: (number | null)[] = []
+      for (let i = 0; i < mFirstDow; i++) mCells.push(null)
+      for (let d = 1; d <= mTotalDays; d++) mCells.push(d)
+      return {
+        year: mYear,
+        month: mMonth,
+        label: mDate.toLocaleDateString(intlLocale, {
+          month: "long",
+          year: "numeric",
+        }),
+        cells: mCells,
+      }
+    })
+    // Recompute when the earliest day, selected month, or locale changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sheet, today.getFullYear(), today.getMonth(), selectedDay.getFullYear(), selectedDay.getMonth(), intlLocale])
+
+  React.useEffect(() => {
+    if (!open || !sheet) return
+    const container = sheetScrollRef.current
+    if (!container) return
+    const key = `${selectedDay.getFullYear()}-${selectedDay.getMonth()}`
+    const firstKey = `${today.getFullYear()}-${today.getMonth()}`
+    if (key === firstKey) {
+      container.scrollTop = 0
+      return
+    }
+    const target = container.querySelector<HTMLElement>(
+      `[data-month-key="${key}"]`,
+    )
+    target?.scrollIntoView({ block: "start" })
+    // Scroll once when the sheet opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, sheet])
+
   if (sheet) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
-          <div className="mx-auto w-full max-w-md">{monthAndGrid}</div>
+        <div className="shrink-0 border-b border-border/60 bg-brand-surface py-2 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
+          <div className="mx-auto grid w-full max-w-md grid-cols-7 gap-1 text-center text-[11px] font-bold tracking-wider text-muted-foreground uppercase">
+            {weekdays.map((d, idx) => (
+              <div key={`${d}-${idx}`}>{d}</div>
+            ))}
+          </div>
+        </div>
+        <div
+          ref={sheetScrollRef}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-4 pb-6 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]"
+        >
+          <div className="mx-auto flex w-full max-w-md flex-col gap-7">
+            {sheetMonths.map(
+              ({ year: mYear, month: mMonth, label, cells: mCells }) => (
+                <div
+                  key={`${mYear}-${mMonth}`}
+                  data-month-key={`${mYear}-${mMonth}`}
+                >
+                  <h3 className="mb-3 px-1 text-sm font-bold text-brand capitalize">
+                    {label}
+                  </h3>
+                  <div className="grid grid-cols-7 gap-x-1 gap-y-2">
+                    {mCells.map((day, idx) => {
+                      if (day == null) {
+                        return (
+                          <div key={`e-${idx}`} className="h-10 sm:h-11" />
+                        )
+                      }
+                      const date = new Date(mYear, mMonth, day)
+                      const disabled = date < today
+                      const selected = sameDay(date, selectedDay)
+                      return (
+                        <button
+                          key={day}
+                          type="button"
+                          disabled={disabled}
+                          onClick={() => {
+                            setSelectedDay(startOfDay(date))
+                            setHour(null)
+                            setMinute(null)
+                            setTimeError(null)
+                            setTimePopoverOpen(false)
+                          }}
+                          className={cn(
+                            "mx-auto flex size-10 items-center justify-center rounded-full text-sm font-semibold transition-all touch-manipulation sm:size-11 sm:text-base",
+                            disabled &&
+                              "cursor-not-allowed text-muted-foreground/35",
+                            !disabled &&
+                              !selected &&
+                              "text-brand hover:bg-muted hover:text-brand",
+                            selected && "bg-brand-accent text-white shadow-sm",
+                          )}
+                        >
+                          {day}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              ),
+            )}
+          </div>
         </div>
         <div className="shrink-0 border-t border-border bg-brand-surface pt-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="mx-auto w-full max-w-md">{timeAndConfirm}</div>
@@ -417,6 +757,7 @@ export function HeroDateTimePicker({
   onOpenChange,
   trigger,
   minDate,
+  title,
   onAfterConfirm,
   inDialog = false,
   variant = "hero",
@@ -477,7 +818,7 @@ export function HeroDateTimePicker({
             <SheetHeader className="shrink-0 border-b border-border py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(3.5rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))]">
               <div className="mx-auto w-full max-w-md">
                 <SheetTitle className="text-base font-bold text-brand">
-                  {tr("myBooking.pickupDateTime")}
+                  {title ?? tr("myBooking.pickupDateTime")}
                 </SheetTitle>
               </div>
             </SheetHeader>

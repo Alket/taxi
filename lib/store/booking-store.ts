@@ -168,6 +168,11 @@ export type BookingState = {
    * Hides route / date / passengers / luggage fields already collected there.
    */
   startedFromHero: boolean
+  /**
+   * True when the customer already enabled Return on the hero booking form.
+   * Hides the duplicate Round trip toggle on /book.
+   */
+  startedRoundTripFromHero: boolean
   /** Set when Payment step creates the pending booking. */
   createdBookingId: string | null
   createdReferenceCode: string | null
@@ -240,6 +245,7 @@ export const initialBookingState: BookingState = {
   bookerRelation: null,
   currentStep: 1,
   startedFromHero: false,
+  startedRoundTripFromHero: false,
   createdBookingId: null,
   createdReferenceCode: null,
   createdDepositAmount: null,
@@ -469,6 +475,7 @@ export const useBookingStore = create<BookingStore>()(
         bookerRelation: state.bookerRelation,
         currentStep: state.currentStep,
         startedFromHero: state.startedFromHero,
+        startedRoundTripFromHero: state.startedRoundTripFromHero,
         createdBookingId: state.createdBookingId,
         createdReferenceCode: state.createdReferenceCode,
         createdDepositAmount: state.createdDepositAmount,
