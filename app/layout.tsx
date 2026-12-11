@@ -41,6 +41,7 @@ const museoSans = Mulish({
   weight: ["500", "600", "700", "800"],
   variable: "--font-museo-sans",
   display: "swap",
+  preload: false,
 })
 
 const FALLBACK_BRAND = "Landed Albania"
