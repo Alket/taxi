@@ -24,6 +24,7 @@ import type {
   Zone,
   ZoneSeasonalPrice,
 } from "@/lib/types"
+import { AdminDateRangeFields } from "@/components/admin/date-range-fields"
 import { AdminFilterSelectField } from "@/components/admin/filter-select-field"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -299,7 +300,7 @@ export function SeasonalPricingPanel({
           </CardDescription>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-end gap-2">
           {zones.length > 1 ? (
             <AdminFilterSelectField
               label="Zone"
@@ -307,7 +308,7 @@ export function SeasonalPricingPanel({
               onChange={setZoneFilter}
               options={zoneFilterOptions}
               icon={MapPinIcon}
-              className="w-full sm:w-44"
+              className="min-w-0 flex-1 sm:w-44 sm:flex-none"
             />
           ) : null}
 
@@ -322,7 +323,7 @@ export function SeasonalPricingPanel({
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search season or zone…"
                 aria-label="Search seasonal pricing"
-                className="h-9 pl-8 pr-8 text-sm"
+                className="h-11 pl-8 pr-8 text-sm md:h-10"
               />
               {search ? (
                 <button
@@ -766,12 +767,11 @@ function AddSeasonalPriceDialog({
     <>
       <Button
         type="button"
-        size="sm"
-        className="h-9 shrink-0"
+        className="h-11 shrink-0 px-3.5 md:h-10"
         disabled={zones.length === 0}
         onClick={() => setOpen(true)}
       >
-        <PlusIcon className="mr-1.5 size-4" />
+        <PlusIcon className="size-4" />
         Add seasonal price
       </Button>
 
@@ -820,32 +820,14 @@ function AddSeasonalPriceDialog({
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="seasonal-start">Start date</Label>
-                <Input
-                  id="seasonal-start"
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => {
-                    setStartDate(e.target.value)
-                    if (!endDate || e.target.value > endDate) {
-                      setEndDate(e.target.value)
-                    }
-                  }}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="seasonal-end">End date</Label>
-                <Input
-                  id="seasonal-end"
-                  type="date"
-                  min={startDate || undefined}
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                />
-              </div>
-            </div>
+            <AdminDateRangeFields
+              startId="seasonal-start"
+              endId="seasonal-end"
+              startDate={startDate}
+              endDate={endDate}
+              onStartDateChange={setStartDate}
+              onEndDateChange={setEndDate}
+            />
 
             <div className="grid grid-cols-2 gap-3">
               {VEHICLE_TYPES.map((vt) => {
@@ -978,27 +960,14 @@ function EditSeasonalPriceDialog({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="edit-seasonal-start">Start date</Label>
-              <Input
-                id="edit-seasonal-start"
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="edit-seasonal-end">End date</Label>
-              <Input
-                id="edit-seasonal-end"
-                type="date"
-                min={startDate || undefined}
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-              />
-            </div>
-          </div>
+          <AdminDateRangeFields
+            startId="edit-seasonal-start"
+            endId="edit-seasonal-end"
+            startDate={startDate}
+            endDate={endDate}
+            onStartDateChange={setStartDate}
+            onEndDateChange={setEndDate}
+          />
 
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="edit-seasonal-price">Seasonal fare</Label>
