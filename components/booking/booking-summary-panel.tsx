@@ -538,8 +538,8 @@ export function SummaryEditDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 overflow-hidden rounded-3xl border-0 bg-brand-page p-0 ring-1 ring-black/5 sm:max-w-lg">
-        <div className="px-4 pt-5 sm:px-5 sm:pt-6">
+      <DialogContent className="flex max-h-[calc(100dvh-max(1rem,env(safe-area-inset-top))-max(1rem,env(safe-area-inset-bottom)))] flex-col gap-0 overflow-hidden rounded-3xl border-0 bg-brand-page p-0 ring-1 ring-black/5 sm:max-h-[min(90dvh,calc(100dvh-2rem))] sm:max-w-lg">
+        <div className="shrink-0 px-4 pt-5 pr-12 sm:px-5 sm:pt-6 sm:pr-12">
           <DialogTitle className="font-brand text-xl font-extrabold tracking-tight text-brand">
             Edit your trip
           </DialogTitle>
@@ -549,7 +549,7 @@ export function SummaryEditDialog({
           </DialogDescription>
         </div>
 
-        <div className="flex max-h-[min(70dvh,34rem)] flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">
+        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain px-4 py-4 [-webkit-overflow-scrolling:touch] sm:px-5">
           <EditSection icon={MapPinIcon} title={tr("book.route")}>
             <div className="flex flex-col gap-1.5">
               <Label className="text-xs font-bold text-muted-foreground">
@@ -729,18 +729,18 @@ export function SummaryEditDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="mx-0 mb-0 gap-2 rounded-none border-border bg-brand-surface p-4 sm:justify-stretch sm:px-5">
+        <DialogFooter className="mx-0 mb-0 shrink-0 gap-2 rounded-none border-border bg-brand-surface p-4 sm:justify-stretch sm:px-5">
           <DialogClose
             className={cn(
               buttonVariants({ variant: "outline" }),
-              "h-12 min-h-12 w-full flex-1 rounded-xl font-bold touch-manipulation sm:h-11 sm:min-h-11",
+              "h-12 min-h-12 w-full shrink-0 rounded-xl font-bold touch-manipulation sm:h-11 sm:min-h-11 sm:flex-1",
             )}
           >
             Cancel
           </DialogClose>
           <Button
             disabled={saving}
-            className="h-12 min-h-12 w-full flex-1 rounded-xl bg-brand-accent text-base font-extrabold text-white touch-manipulation hover:bg-brand-accent-hover sm:h-11 sm:min-h-11"
+            className="h-12 min-h-12 w-full shrink-0 rounded-xl bg-brand-accent text-base font-extrabold text-white touch-manipulation hover:bg-brand-accent-hover sm:h-11 sm:min-h-11 sm:flex-1"
             onClick={() => void save()}
           >
             {saving ? (

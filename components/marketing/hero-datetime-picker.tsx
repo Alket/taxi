@@ -792,19 +792,6 @@ export function HeroDateTimePicker({
     />
   )
 
-  if (inDialog) {
-    return (
-      <div className="flex flex-col gap-3">
-        {trigger}
-        {open && (
-          <div className="rounded-xl border border-border bg-brand-surface p-4">
-            {calendar}
-          </div>
-        )}
-      </div>
-    )
-  }
-
   if (useSheet) {
     return (
       <div className="relative">
@@ -813,7 +800,11 @@ export function HeroDateTimePicker({
           <SheetContent
             side="bottom"
             showCloseButton
-            className="flex h-[100dvh] max-h-[100dvh] flex-col gap-0 rounded-none border-0 bg-brand-surface p-0 text-[color:var(--brand-ink)] data-[side=bottom]:h-[100dvh]"
+            overlayClassName={inDialog ? "z-[60]" : undefined}
+            className={cn(
+              "flex h-[100dvh] max-h-[100dvh] flex-col gap-0 rounded-none border-0 bg-brand-surface p-0 text-[color:var(--brand-ink)] data-[side=bottom]:h-[100dvh]",
+              inDialog && "z-[60]",
+            )}
           >
             <SheetHeader className="shrink-0 border-b border-border py-3 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(3.5rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))]">
               <div className="mx-auto w-full max-w-md">
@@ -835,6 +826,19 @@ export function HeroDateTimePicker({
             </div>
           </SheetContent>
         </Sheet>
+      </div>
+    )
+  }
+
+  if (inDialog) {
+    return (
+      <div className="flex flex-col gap-3">
+        {trigger}
+        {open && (
+          <div className="rounded-xl border border-border bg-brand-surface p-4">
+            {calendar}
+          </div>
+        )}
       </div>
     )
   }
