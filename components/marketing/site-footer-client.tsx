@@ -146,7 +146,7 @@ export function SiteFooterClient({
   return (
     <footer className="border-t border-border/70 bg-brand-page pt-14 pb-[max(2.5rem,env(safe-area-inset-bottom))] font-brand text-brand md:pt-20 md:pb-12">
       <MarketingContainer>
-        <div className="mb-12 grid gap-12 md:mb-16 md:grid-cols-[1.2fr_2fr] md:gap-16">
+        <div className="mb-12 grid gap-12 md:mb-16 lg:grid-cols-[1.2fr_2fr] lg:gap-16">
           <div className="flex flex-col items-start">
             <Link
               href={localePath("/", locale)}

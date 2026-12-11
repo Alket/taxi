@@ -121,7 +121,7 @@ export function UberAltSection({ copy }: { copy: UberAltCopy }) {
             </h2>
 
             {paragraphs.length > 0 ? (
-              <div className="mb-8 max-w-xl space-y-3 text-base leading-relaxed text-brand/80 dark:text-muted-foreground md:text-lg">
+              <div className="mb-8 max-w-xl space-y-3 text-base leading-relaxed text-brand/80 dark:text-muted-foreground sm:max-lg:max-w-none md:text-lg">
                 {paragraphs.map((paragraph, i) => (
                   <p key={i}>{emphasizeBrand(paragraph)}</p>
                 ))}

@@ -58,7 +58,7 @@ import { trackConversionEvent } from "@/lib/attribution-client"
 import { localePath } from "@/lib/i18n/locales"
 import { useLocale, useT } from "@/lib/i18n/use-locale"
 import { cn } from "@/lib/utils"
-import { useIsMobile, useIsTouchSheetViewport } from "@/hooks/use-mobile"
+import { useIsTouchSheetViewport } from "@/hooks/use-mobile"
 import { useBodyScrollLock, forceUnlockDocumentScroll } from "@/hooks/use-body-scroll-lock"
 import type { ServiceZonePlace } from "@/components/booking/zone-place-select"
 import {
@@ -217,6 +217,23 @@ function Stepper({
       </div>
     </div>
   )
+}
+
+const PHONE_BREAKPOINT = 640
+
+/** Matches Tailwind's `< sm` breakpoint so iPad mini portrait (744px) uses tablet inline steppers. */
+function useIsPhoneViewport() {
+  const [isPhone, setIsPhone] = React.useState(false)
+
+  React.useEffect(() => {
+    const mql = window.matchMedia(`(max-width: ${PHONE_BREAKPOINT - 1}px)`)
+    const onChange = () => setIsPhone(mql.matches)
+    mql.addEventListener("change", onChange)
+    setIsPhone(mql.matches)
+    return () => mql.removeEventListener("change", onChange)
+  }, [])
+
+  return isPhone
 }
 
 export function HeroBookingCard() {
@@ -502,7 +519,7 @@ export function HeroBookingCard() {
     if (!enabled) setReturnCalendarOpen(false)
   }
 
-  const isMobile = useIsMobile()
+  const isMobile = useIsPhoneViewport()
   const useSheet = useIsTouchSheetViewport()
 
   // Reset open pickers when viewport crosses mobile/tablet breakpoints (e.g. iPad rotation)
@@ -926,7 +943,7 @@ export function HeroBookingCard() {
                 <CalendarIcon className="size-4 shrink-0 text-brand-accent" />
                 <span
                   className={cn(
-                    "text-base font-bold md:text-sm",
+                    "text-base font-bold sm:text-sm",
                     pickupDateTime ? "text-brand" : "text-brand/80",
                   )}
                 >
@@ -961,7 +978,7 @@ export function HeroBookingCard() {
                   <CalendarIcon className="size-4 shrink-0 text-brand-accent" />
                   <span
                     className={cn(
-                      "text-base font-bold md:text-sm",
+                      "text-base font-bold sm:text-sm",
                       returnDateTime ? "text-brand" : "text-brand/80",
                     )}
                   >
@@ -980,7 +997,7 @@ export function HeroBookingCard() {
           type="button"
           onClick={() => setPassengersOpen(true)}
           className={cn(
-            "mt-4 flex w-full items-center gap-3 rounded-2xl border border-border/90 bg-brand-page/40 px-3.5 py-3.5 text-left touch-manipulation transition-colors hover:bg-brand-page md:hidden",
+            "mt-4 flex w-full items-center gap-3 rounded-2xl border border-border/90 bg-brand-page/40 px-3.5 py-3.5 text-left touch-manipulation transition-colors hover:bg-brand-page sm:hidden",
             passengersOpen && "ring-2 ring-inset ring-brand-accent",
           )}
         >
@@ -991,7 +1008,7 @@ export function HeroBookingCard() {
           <BriefcaseIcon className="size-4 shrink-0 text-brand/60" />
         </button>
 
-        <div className="mt-4 hidden grid-cols-2 gap-3.5 md:grid">
+        <div className="mt-4 hidden grid-cols-2 gap-3.5 sm:grid">
           <Stepper
             label={tr("book.passengers")}
             value={passengerCount}
