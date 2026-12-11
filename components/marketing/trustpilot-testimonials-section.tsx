@@ -329,7 +329,7 @@ export function TrustpilotTestimonialsContent({
             <span className="font-brand text-xl font-black tracking-tight text-brand sm:text-2xl">
               {ratingWord}
             </span>
-            <span className="rounded-full border border-[#00b67a]/30 bg-[#00b67a]/10 px-2.5 py-0.5 font-mono text-xs font-extrabold text-[#008559]">
+            <span className="rounded-full border border-[#00b67a]/30 bg-[#00b67a]/10 px-2.5 py-0.5 font-mono text-xs font-extrabold text-[#006644]">
               {scoreLabel} / 5
             </span>
           </div>

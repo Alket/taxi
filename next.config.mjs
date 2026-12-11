@@ -14,6 +14,7 @@ const nextConfig = {
   images: {
     // WebP encodes ~15× faster than AVIF on VPS CPU while cutting JPEG size 65–80%.
     formats: ["image/webp"],
+    deviceSizes: [480, 640, 750, 828, 1080, 1200, 1920],
     qualities: [60, 75],
     minimumCacheTTL: 60 * 60 * 24 * 30,
     // Local /uploads/* are same-origin. External CMS heroes are limited to
@@ -32,11 +33,11 @@ const nextConfig = {
     ]
     const cspReportOnly = [
       "default-src 'self'",
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://www.clarity.ms https://scripts.clarity.ms https://js.stripe.com https://invitejs.trustpilot.com https://widget.trustpilot.com https://maps.googleapis.com",
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://pagead2.googlesyndication.com https://www.clarity.ms https://scripts.clarity.ms https://js.stripe.com https://invitejs.trustpilot.com https://widget.trustpilot.com https://maps.googleapis.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "img-src 'self' data: blob: https:",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://www.google.com https://*.clarity.ms https://c.bing.com https://api.stripe.com https://*.stripe.com https://api.pokpay.io https://api-staging.pokpay.io https://*.pokpay.io https://api-m.paypal.com https://api-m.sandbox.paypal.com https://*.trustpilot.com https://maps.googleapis.com",
+      "connect-src 'self' https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://googleads.g.doubleclick.net https://www.googleadservices.com https://pagead2.googlesyndication.com https://www.google.com https://*.clarity.ms https://c.bing.com https://api.stripe.com https://*.stripe.com https://api.pokpay.io https://api-staging.pokpay.io https://*.pokpay.io https://api-m.paypal.com https://api-m.sandbox.paypal.com https://*.trustpilot.com https://maps.googleapis.com",
       "frame-src 'self' https:",
       "object-src 'none'",
       "base-uri 'self'",

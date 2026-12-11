@@ -39,8 +39,8 @@ if(/^(\\/(it|de|pl|tr|uk|ru|en))?\\/(admin|driver|my-booking|bookings|book\\/(co
 if(/[?&](token|email|payment_intent_client_secret)=/i.test(c.location.search||""))return;
 c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};
 c[a]('consentv2',{ad_Storage:'denied',analytics_Storage:'denied'});
-t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i+"?ref=bwt";
-y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
+function load(){t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i+"?ref=bwt";y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);}
+if(l.readyState==='complete'){load();}else{c.addEventListener('load',load,{once:true});}
 })(window, document, "clarity", "script", ${JSON.stringify(id)});`
 
   return (

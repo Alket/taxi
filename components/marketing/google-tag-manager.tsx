@@ -168,7 +168,7 @@ export function GoogleTagManager({
     <>
       <Script
         id="google-tag-manager"
-        strategy="afterInteractive"
+        strategy="lazyOnload"
         onReady={() => setBootstrapped(true)}
       >
         {bootstrap}

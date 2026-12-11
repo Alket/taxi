@@ -99,6 +99,12 @@
     "tsx": "^4.20.5",
     "typescript": "5.7.3"
   },
+  "browserslist": [
+    "chrome >= 111",
+    "edge >= 111",
+    "firefox >= 111",
+    "safari >= 16.4"
+  ],
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   }
