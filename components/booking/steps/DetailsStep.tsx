@@ -344,37 +344,31 @@ export function DetailsStep() {
       className="flex w-full flex-col gap-8"
       onSubmit={(e) => e.preventDefault()}
     >
-      <div className="flex flex-col gap-2" data-booking-field="flightNumber">
-        <Label
-          htmlFor="flightNumber"
-          className="text-sm font-bold text-brand"
-        >
-          {requireFlightNumber
-            ? tr("book.flightNumber")
-            : `${tr("book.flightNumber")} (optional)`}
-        </Label>
-        <Input
-          id="flightNumber"
-          placeholder={tr("book.enterFlightNumber")}
-          autoCapitalize="characters"
-          autoCorrect="off"
-          autoComplete="off"
-          spellCheck={false}
-          enterKeyHint="next"
-          disabled={requireFlightNumber && watchedFlightNumberUnknown}
-          aria-required={
-            requireFlightNumber && !watchedFlightNumberUnknown
-              ? true
-              : undefined
-          }
-          aria-invalid={errors.flightNumber ? true : undefined}
-          className={cn(
-            "h-12 border-border shadow-none transition-all focus:border-brand-accent focus:ring-0",
-            requireFlightNumber && watchedFlightNumberUnknown && "opacity-50",
-          )}
-          {...register("flightNumber")}
-        />
-        {requireFlightNumber ? (
+      {requireFlightNumber ? (
+        <div className="flex flex-col gap-2" data-booking-field="flightNumber">
+          <Label
+            htmlFor="flightNumber"
+            className="text-sm font-bold text-brand"
+          >
+            {tr("book.flightNumber")}
+          </Label>
+          <Input
+            id="flightNumber"
+            placeholder={tr("book.enterFlightNumber")}
+            autoCapitalize="characters"
+            autoCorrect="off"
+            autoComplete="off"
+            spellCheck={false}
+            enterKeyHint="next"
+            disabled={watchedFlightNumberUnknown}
+            aria-required={!watchedFlightNumberUnknown ? true : undefined}
+            aria-invalid={errors.flightNumber ? true : undefined}
+            className={cn(
+              "h-12 border-border shadow-none transition-all focus:border-brand-accent focus:ring-0",
+              watchedFlightNumberUnknown && "opacity-50",
+            )}
+            {...register("flightNumber")}
+          />
           <div className="flex items-start gap-3 pt-1">
             <Controller
               control={control}
@@ -414,16 +408,14 @@ export function DetailsStep() {
               )}
             />
           </div>
-        ) : null}
-        <FieldError message={errors.flightNumber?.message} />
-        <p className="text-[11px] text-muted-foreground">
-          {requireFlightNumber
-            ? watchedFlightNumberUnknown
+          <FieldError message={errors.flightNumber?.message} />
+          <p className="text-[11px] text-muted-foreground">
+            {watchedFlightNumberUnknown
               ? tr("book.flightNumberUnknownHint")
-              : tr("book.flightNumberHint")
-            : "Optional for city-to-city transfers."}
-        </p>
-      </div>
+              : tr("book.flightNumberHint")}
+          </p>
+        </div>
+      ) : null}
 
       <RadioGroup
         value={watchedBookedForOther ? "false" : "true"}

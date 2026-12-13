@@ -49,6 +49,7 @@ const DASH = "#a9c7ba"
 
 export type BookingTripLeg = {
   referenceCode: string
+  direction?: "airport_to_dest" | "dest_to_airport" | "zone_to_zone"
   pickupPin: string
   pickupAddress: string
   dropoffAddress: string
@@ -142,8 +143,17 @@ function legLabel(index: number, total: number): string {
 
 function legCard(leg: BookingTripLeg, label: string, topPad: string): string {
   const fare = money(Number(leg.totalPrice), leg.currency)
+  const isCityToCity = leg.direction === "zone_to_zone"
   const flight = leg.flightNumber?.trim() || "—"
   const when = formatWhen(leg.pickupDateTime).replace(/,\s*/g, " · ")
+  const metaCells = isCityToCity
+    ? `
+            <td width="50%" valign="top" align="left" class="dm-muted-soft" style="width:50%;padding-top:16px;padding-right:6px;font-size:12px;color:${MUTED_SOFT};">Pickup PIN<div style="margin-top:4px;"><span class="dm-pin" style="display:inline-block;background:${EMAIL_BRAND.ink};color:#fff;font-family:${EMAIL_FONT};font-size:13px;font-weight:700;letter-spacing:1px;padding:4px 8px;border-radius:8px;white-space:nowrap;">${escapeHtml(leg.pickupPin || "—")}</span></div></td>
+            <td width="50%" valign="top" align="right" class="dm-muted-soft" style="width:50%;padding-top:16px;padding-left:6px;font-size:12px;color:${MUTED_SOFT};">Leg fare<div class="dm-ink" style="font-size:14px;font-weight:700;color:${EMAIL_BRAND.ink};margin-top:2px;white-space:nowrap;">${escapeHtml(fare)}</div></td>`
+    : `
+            <td width="33%" valign="top" class="dm-muted-soft" style="width:33%;padding-top:16px;padding-right:6px;font-size:12px;color:${MUTED_SOFT};">Flight<div class="dm-ink" style="font-size:14px;font-weight:700;color:${EMAIL_BRAND.ink};margin-top:2px;word-break:break-word;">${escapeHtml(flight)}</div></td>
+            <td width="34%" valign="top" align="center" class="dm-muted-soft" style="width:34%;padding-top:16px;padding-left:4px;padding-right:4px;font-size:12px;color:${MUTED_SOFT};">Pickup PIN<div style="margin-top:4px;"><span class="dm-pin" style="display:inline-block;background:${EMAIL_BRAND.ink};color:#fff;font-family:${EMAIL_FONT};font-size:13px;font-weight:700;letter-spacing:1px;padding:4px 8px;border-radius:8px;white-space:nowrap;">${escapeHtml(leg.pickupPin || "—")}</span></div></td>
+            <td width="33%" valign="top" align="right" class="dm-muted-soft" style="width:33%;padding-top:16px;padding-left:6px;font-size:12px;color:${MUTED_SOFT};">Leg fare<div class="dm-ink" style="font-size:14px;font-weight:700;color:${EMAIL_BRAND.ink};margin-top:2px;white-space:nowrap;">${escapeHtml(fare)}</div></td>`
   return `
   <tr><td class="px" style="padding:${topPad} 40px 0;font-family:${EMAIL_FONT};">
     <table role="presentation" class="dm-card" width="100%" cellpadding="0" cellspacing="0" style="background:${CARD_BG};border:2px solid ${CARD_BORDER};border-radius:18px;box-shadow:${CARD_SHADOW};">
@@ -171,10 +181,7 @@ function legCard(leg: BookingTripLeg, label: string, topPad: string): string {
       </td></tr>
       <tr><td style="padding:20px 24px 22px;">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="dm-dash" style="border-top:2px dashed ${DASH};table-layout:fixed;width:100%;">
-          <tr>
-            <td width="33%" valign="top" class="dm-muted-soft" style="width:33%;padding-top:16px;padding-right:6px;font-size:12px;color:${MUTED_SOFT};">Flight<div class="dm-ink" style="font-size:14px;font-weight:700;color:${EMAIL_BRAND.ink};margin-top:2px;word-break:break-word;">${escapeHtml(flight)}</div></td>
-            <td width="34%" valign="top" align="center" class="dm-muted-soft" style="width:34%;padding-top:16px;padding-left:4px;padding-right:4px;font-size:12px;color:${MUTED_SOFT};">Pickup PIN<div style="margin-top:4px;"><span class="dm-pin" style="display:inline-block;background:${EMAIL_BRAND.ink};color:#fff;font-family:${EMAIL_FONT};font-size:13px;font-weight:700;letter-spacing:1px;padding:4px 8px;border-radius:8px;white-space:nowrap;">${escapeHtml(leg.pickupPin || "—")}</span></div></td>
-            <td width="33%" valign="top" align="right" class="dm-muted-soft" style="width:33%;padding-top:16px;padding-left:6px;font-size:12px;color:${MUTED_SOFT};">Leg fare<div class="dm-ink" style="font-size:14px;font-weight:700;color:${EMAIL_BRAND.ink};margin-top:2px;white-space:nowrap;">${escapeHtml(fare)}</div></td>
+          <tr>${metaCells}
           </tr>
         </table>
       </td></tr>

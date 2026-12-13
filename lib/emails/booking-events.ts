@@ -205,7 +205,9 @@ function legDetailRows(leg: BookingEmailRow, label: string): string {
     detailRow("Pickup", leg.pickupAddress),
     detailRow("Drop-off", leg.dropoffAddress),
     detailRow("When", formatWhen(leg.pickupDateTime)),
-    leg.flightNumber ? detailRow("Flight", leg.flightNumber) : "",
+    leg.direction !== "zone_to_zone" && leg.flightNumber
+      ? detailRow("Flight", leg.flightNumber)
+      : "",
     detailRow(
       "Leg fare",
       money(Number(leg.totalPrice), leg.currency),
@@ -222,7 +224,9 @@ function legDetailTextLines(leg: BookingEmailRow, label: string): string[] {
     `  Pickup: ${leg.pickupAddress}`,
     `  Drop-off: ${leg.dropoffAddress}`,
     `  When: ${formatWhen(leg.pickupDateTime)}`,
-    leg.flightNumber ? `  Flight: ${leg.flightNumber}` : null,
+    leg.direction !== "zone_to_zone" && leg.flightNumber
+      ? `  Flight: ${leg.flightNumber}`
+      : null,
     `  Leg fare: ${money(Number(leg.totalPrice), leg.currency)}`,
   ].filter((line): line is string => Boolean(line))
 }
@@ -429,7 +433,9 @@ function baseCustomerRows(booking: BookingEmailRow): string {
     detailRow("Pickup", booking.pickupAddress),
     detailRow("Drop-off", booking.dropoffAddress),
     detailRow("When", formatWhen(booking.pickupDateTime)),
-    booking.flightNumber ? detailRow("Flight", booking.flightNumber) : "",
+    booking.direction !== "zone_to_zone" && booking.flightNumber
+      ? detailRow("Flight", booking.flightNumber)
+      : "",
     detailRow("Vehicle", vehicleLabel(booking.vehicleType)),
     detailRow("Passengers", String(booking.passengerCount)),
     detailRow("Luggage", String(booking.luggageCount)),
@@ -446,7 +452,9 @@ function baseCustomerTextLines(booking: BookingEmailRow): string[] {
     `Pickup: ${booking.pickupAddress}`,
     `Drop-off: ${booking.dropoffAddress}`,
     `When: ${formatWhen(booking.pickupDateTime)}`,
-    booking.flightNumber ? `Flight: ${booking.flightNumber}` : null,
+    booking.direction !== "zone_to_zone" && booking.flightNumber
+      ? `Flight: ${booking.flightNumber}`
+      : null,
     `Vehicle: ${vehicleLabel(booking.vehicleType)}`,
     `Passengers: ${booking.passengerCount}`,
     `Luggage: ${booking.luggageCount}`,

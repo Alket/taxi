@@ -212,7 +212,7 @@ function Recap() {
                 luggage: luggageCount,
               }),
       },
-      ...(flightNumber
+      ...(direction !== "zone_to_zone" && flightNumber
         ? [{ icon: PlaneIcon, label: tr("book.flight"), value: flightNumber }]
         : flightNumberUnknown && direction !== "zone_to_zone"
           ? [
@@ -888,9 +888,10 @@ export function PaymentStep() {
               dropoffLng: store.dropoff.lng,
               pickupDateTime: store.pickupDateTime,
               returnDateTime: store.returnDateTime,
-              flightNumber: store.flightNumberUnknown
-                ? null
-                : store.flightNumber || null,
+              flightNumber:
+                store.direction === "zone_to_zone" || store.flightNumberUnknown
+                  ? null
+                  : store.flightNumber || null,
               flightNumberUnknown:
                 store.direction !== "zone_to_zone"
                   ? store.flightNumberUnknown
