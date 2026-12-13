@@ -2,11 +2,12 @@
 
 import * as React from "react"
 import { createPortal } from "react-dom"
-import { type LucideIcon, XIcon } from "lucide-react"
+import { type LucideIcon, SearchIcon, XIcon } from "lucide-react"
 
 import { useIsMobile } from "@/hooks/use-mobile"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   Sheet,
   SheetContent,
@@ -160,6 +161,14 @@ function DesktopPanel({
   )
 }
 
+function normalizeSearchText(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .trim()
+}
+
 /**
  * Filter dropdown styled like AdminDriverField (outline trigger + clear + sheet/panel).
  */
@@ -175,6 +184,8 @@ export function AdminFilterSelectField({
   allowClear = true,
   disabled = false,
   emptyMessage = "No options available.",
+  searchable = false,
+  searchPlaceholder = "Search…",
 }: {
   label: string
   value: string
@@ -189,10 +200,40 @@ export function AdminFilterSelectField({
   allowClear?: boolean
   disabled?: boolean
   emptyMessage?: string
+  searchable?: boolean
+  searchPlaceholder?: string
 }) {
   const isMobile = useIsMobile()
   const [open, setOpen] = React.useState(false)
+  const [query, setQuery] = React.useState("")
   const triggerRef = React.useRef<HTMLDivElement>(null)
+  const searchInputRef = React.useRef<HTMLInputElement>(null)
+
+  React.useEffect(() => {
+    if (!open) {
+      setQuery("")
+      return
+    }
+    if (searchable && !isMobile) {
+      const raf = window.requestAnimationFrame(() => {
+        searchInputRef.current?.focus()
+      })
+      return () => window.cancelAnimationFrame(raf)
+    }
+  }, [open, searchable, isMobile])
+
+  const filteredOptions = React.useMemo(() => {
+    if (!searchable) return options
+    const q = normalizeSearchText(query)
+    if (!q) return options
+    return options.filter((option) => {
+      const labelMatch = normalizeSearchText(option.label).includes(q)
+      const descMatch = option.description
+        ? normalizeSearchText(option.description).includes(q)
+        : false
+      return labelMatch || descMatch
+    })
+  }, [options, query, searchable])
 
   const selected = options.find((option) => option.value === value)
   const isCleared = value === allValue || !value
@@ -204,37 +245,56 @@ export function AdminFilterSelectField({
   const showClear = allowClear && !isCleared && Boolean(value)
 
   const list = (
-    <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto overscroll-contain">
-      {options.length === 0 ? (
-        <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-          {emptyMessage}
-        </p>
-      ) : (
-        options.map((option) => (
-          <Button
-            key={option.value}
-            type="button"
-            variant={value === option.value ? "secondary" : "ghost"}
-            className={cn(
-              "h-auto min-h-10 w-full touch-manipulation justify-start px-3 py-2 text-left font-normal md:min-h-9 md:text-sm",
-              value === option.value && "font-medium",
-            )}
-            onClick={() => {
-              onChange(option.value)
-              setOpen(false)
-            }}
-          >
-            <span className="flex min-w-0 flex-col items-start gap-0.5">
-              <span className="truncate">{option.label}</span>
-              {option.description ? (
-                <span className="truncate text-xs text-muted-foreground">
-                  {option.description}
-                </span>
-              ) : null}
-            </span>
-          </Button>
-        ))
-      )}
+    <div className="flex flex-col gap-1.5">
+      {searchable ? (
+        <div className="relative px-0.5 pt-0.5">
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            ref={searchInputRef}
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={searchPlaceholder}
+            className="h-9 pl-8 text-base md:h-8 md:text-sm"
+          />
+        </div>
+      ) : null}
+      <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto overscroll-contain">
+        {options.length === 0 ? (
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+            {emptyMessage}
+          </p>
+        ) : filteredOptions.length === 0 ? (
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+            No matching results.
+          </p>
+        ) : (
+          filteredOptions.map((option) => (
+            <Button
+              key={option.value}
+              type="button"
+              variant={value === option.value ? "secondary" : "ghost"}
+              className={cn(
+                "h-auto min-h-10 w-full touch-manipulation justify-start px-3 py-2 text-left font-normal md:min-h-9 md:text-sm",
+                value === option.value && "font-medium",
+              )}
+              onClick={() => {
+                onChange(option.value)
+                setOpen(false)
+              }}
+            >
+              <span className="flex min-w-0 flex-col items-start gap-0.5">
+                <span className="truncate">{option.label}</span>
+                {option.description ? (
+                  <span className="truncate text-xs text-muted-foreground">
+                    {option.description}
+                  </span>
+                ) : null}
+              </span>
+            </Button>
+          ))
+        )}
+      </div>
     </div>
   )
 

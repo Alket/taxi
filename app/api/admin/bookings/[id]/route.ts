@@ -30,7 +30,9 @@ const updateBookingSchema = z
     depositAmount: z.coerce.number().min(0).optional(),
     notes: z.string().trim().max(2000).optional().nullable(),
     meetAndGreet: z.boolean().optional(),
-    direction: z.enum(["airport_to_dest", "dest_to_airport"]).optional(),
+    direction: z
+      .enum(["airport_to_dest", "dest_to_airport", "zone_to_zone"])
+      .optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: "No fields provided.",

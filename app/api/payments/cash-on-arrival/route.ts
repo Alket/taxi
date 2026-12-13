@@ -122,6 +122,7 @@ export async function POST(request: Request) {
           data: {
             status: "confirmed",
             paymentStatus: "unpaid",
+            depositAmount: 0,
             depositPaid: 0,
             balanceDue: round2(total),
             notes,

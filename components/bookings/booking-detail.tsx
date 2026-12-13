@@ -25,6 +25,7 @@ import {
 } from "lucide-react"
 
 import { apiDelete, apiPatch, apiPost, fetcher } from "@/lib/api"
+import type { AirportWithCoords } from "@/lib/airports"
 import { toLocalInputValue } from "@/lib/booking-details"
 import { BOOKER_RELATION_LABELS } from "@/lib/booker-relation"
 import {
@@ -40,13 +41,21 @@ import {
   formatMoney,
 } from "@/lib/format"
 import { getNextFlowStatus, isBookingLockedForCancel, isBookingLockedForEdit } from "@/lib/booking-status"
-import { cashToCollect } from "@/lib/driver-cash"
-import type { Booking, BookingDetail, BookingStatus, VehicleType } from "@/lib/types"
+import { cashToCollect, isDriverCashPayment } from "@/lib/driver-cash"
+import type {
+  Booking,
+  BookingDetail,
+  BookingStatus,
+  Direction,
+  VehicleType,
+} from "@/lib/types"
 import { getEnabledVehicleTypes } from "@/lib/vehicles"
 import { cn } from "@/lib/utils"
 import { useAdminSession } from "@/hooks/use-admin-session"
 import { DirectionIndicator } from "@/components/admin/direction-indicator"
 import { AdminDateTimeField } from "@/components/admin/date-field"
+import { AdminFilterSelectField } from "@/components/admin/filter-select-field"
+import type { ServiceZonePlace } from "@/components/booking/zone-place-select"
 import {
   BookingStatusBadge,
   PaymentStatusBadge,
@@ -1681,11 +1690,77 @@ function EditBookingSection({
 }) {
   const [open, setOpen] = React.useState(false)
   const [pending, setPending] = React.useState(false)
-  const { data: config } = useSWR<{
+  const [pricingDirty, setPricingDirty] = React.useState(false)
+  const [autoAppliedQuote, setAutoAppliedQuote] = React.useState<{
+    totalPrice: number
+    seasonName: string | null
+  } | null>(null)
+  const lastAppliedQuoteUrlRef = React.useRef<string | null>(null)
+  const { data: config, isLoading: configLoading } = useSWR<{
+    airports?: AirportWithCoords[]
+    zones?: ServiceZonePlace[]
     enabledVehicleTypes?: VehicleType[]
     sedanEnabled?: boolean
     minivanEnabled?: boolean
   }>(open ? "/api/booking/config" : null, fetcher)
+  const locationOptions = React.useMemo(() => {
+    const seen = new Set<string>()
+    const options: {
+      value: string
+      label: string
+      description: string
+      kind: "airport" | "zone"
+      zoneId?: string
+      airportName?: string
+      iataCode?: string
+    }[] = []
+    for (const airport of config?.airports ?? []) {
+      const address = `${airport.name} (${airport.iataCode})`
+      const key = address.toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      options.push({
+        value: address,
+        label: address,
+        description: "Airport",
+        kind: "airport",
+        airportName: airport.name.trim().toLowerCase(),
+        iataCode: airport.iataCode.trim().toLowerCase(),
+      })
+    }
+    for (const zone of config?.zones ?? []) {
+      const key = zone.name.trim().toLowerCase()
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      options.push({
+        value: zone.name,
+        label: zone.name,
+        description: "Service zone",
+        kind: "zone",
+        zoneId: zone.id,
+      })
+    }
+    return options
+  }, [config?.airports, config?.zones])
+  const findLocationOption = React.useCallback(
+    (address: string) => {
+      const normalized = address.trim().toLowerCase()
+      if (!normalized) return null
+      const exact = locationOptions.find(
+        (opt) => opt.value.trim().toLowerCase() === normalized,
+      )
+      if (exact) return exact
+      return (
+        locationOptions.find(
+          (opt) =>
+            opt.kind === "airport" &&
+            (opt.airportName === normalized ||
+              (opt.iataCode && normalized.includes(`(${opt.iataCode})`))),
+        ) ?? null
+      )
+    },
+    [locationOptions],
+  )
   const vehicleTypeOptions = React.useMemo(() => {
     const enabled = config?.enabledVehicleTypes?.length
       ? config.enabledVehicleTypes
@@ -1702,6 +1777,22 @@ function EditBookingSection({
     config?.sedanEnabled,
     config?.minivanEnabled,
   ])
+  const isCashBooking = React.useMemo(() => {
+    if (booking.depositPaid > 0) return false
+    if (booking.payments.some((p) => isDriverCashPayment(p))) return true
+    if (
+      booking.payments.some(
+        (p) =>
+          p.type === "deposit" &&
+          p.provider === "manual" &&
+          p.amount === 0 &&
+          p.status === "unpaid",
+      )
+    ) {
+      return true
+    }
+    return Boolean(booking.notes?.toLowerCase().includes("cash on arrival"))
+  }, [booking.depositPaid, booking.payments, booking.notes])
   const [form, setForm] = React.useState({
     pickupAddress: booking.pickupAddress,
     dropoffAddress: booking.dropoffAddress,
@@ -1711,7 +1802,7 @@ function EditBookingSection({
     luggageCount: String(booking.luggageCount),
     vehicleType: booking.vehicleType,
     totalPrice: String(booking.totalPrice),
-    depositAmount: String(booking.depositAmount),
+    depositAmount: isCashBooking ? "0" : String(booking.depositAmount),
     notes: booking.notes || "",
   })
 
@@ -1726,10 +1817,100 @@ function EditBookingSection({
       luggageCount: String(booking.luggageCount),
       vehicleType: booking.vehicleType,
       totalPrice: String(booking.totalPrice),
-      depositAmount: String(booking.depositAmount),
+      depositAmount: isCashBooking ? "0" : String(booking.depositAmount),
       notes: booking.notes || "",
     })
-  }, [open, booking])
+    setPricingDirty(false)
+    setAutoAppliedQuote(null)
+    lastAppliedQuoteUrlRef.current = null
+  }, [open, booking, isCashBooking])
+
+  const pickupMatch = findLocationOption(form.pickupAddress)
+  const dropoffMatch = findLocationOption(form.dropoffAddress)
+
+  const inferredRoute = React.useMemo<{
+    direction: Direction
+    zoneId: string
+    toZoneId?: string
+  } | null>(() => {
+    if (pickupMatch?.kind === "airport" && dropoffMatch?.kind === "zone" && dropoffMatch.zoneId) {
+      return { direction: "airport_to_dest", zoneId: dropoffMatch.zoneId }
+    }
+    if (pickupMatch?.kind === "zone" && pickupMatch.zoneId && dropoffMatch?.kind === "airport") {
+      return { direction: "dest_to_airport", zoneId: pickupMatch.zoneId }
+    }
+    if (
+      pickupMatch?.kind === "zone" &&
+      pickupMatch.zoneId &&
+      dropoffMatch?.kind === "zone" &&
+      dropoffMatch.zoneId &&
+      pickupMatch.zoneId !== dropoffMatch.zoneId
+    ) {
+      return {
+        direction: "zone_to_zone",
+        zoneId: pickupMatch.zoneId,
+        toZoneId: dropoffMatch.zoneId,
+      }
+    }
+    return null
+  }, [pickupMatch, dropoffMatch])
+
+  const quoteUrl = React.useMemo(() => {
+    if (!open || !pricingDirty || !inferredRoute) return null
+    const params = new URLSearchParams({
+      vehicleType: form.vehicleType,
+      zoneId: inferredRoute.zoneId,
+      direction: inferredRoute.direction,
+    })
+    if (inferredRoute.toZoneId) {
+      params.set("toZoneId", inferredRoute.toZoneId)
+    } else if (form.pickupDateTime) {
+      const dt = new Date(form.pickupDateTime)
+      if (!Number.isNaN(dt.getTime())) {
+        params.set("pickupDateTime", dt.toISOString())
+      }
+    }
+    return `/api/admin/bookings/quote?${params.toString()}`
+  }, [open, pricingDirty, inferredRoute, form.vehicleType, form.pickupDateTime])
+
+  const {
+    data: quoteData,
+    error: quoteError,
+    isLoading: quoteLoading,
+  } = useSWR<{
+    totalPrice: number
+    depositAmount: number
+    balanceDue: number
+    seasonName?: string | null
+  }>(quoteUrl, fetcher, {
+    shouldRetryOnError: false,
+    revalidateOnFocus: false,
+  })
+
+  React.useEffect(() => {
+    if (!pricingDirty || !quoteUrl || !quoteData) return
+    if (lastAppliedQuoteUrlRef.current === quoteUrl) return
+    lastAppliedQuoteUrlRef.current = quoteUrl
+    setForm((f) => ({
+      ...f,
+      totalPrice: String(quoteData.totalPrice),
+      depositAmount: isCashBooking
+        ? "0"
+        : booking.depositPaid > 0
+          ? f.depositAmount
+          : String(quoteData.depositAmount),
+    }))
+    setAutoAppliedQuote({
+      totalPrice: quoteData.totalPrice,
+      seasonName: quoteData.seasonName ?? null,
+    })
+  }, [pricingDirty, quoteUrl, quoteData, booking.depositPaid, isCashBooking])
+
+  const parsedTotalPrice = Number(form.totalPrice)
+  const previewBalanceDue =
+    Number.isFinite(parsedTotalPrice) && parsedTotalPrice >= 0
+      ? Math.max(0, Number((parsedTotalPrice - booking.depositPaid).toFixed(2)))
+      : null
 
   if (isBookingLockedForEdit(booking.status)) {
     if (booking.status === "pending" || booking.status === "abandoned") {
@@ -1750,6 +1931,7 @@ function EditBookingSection({
       await apiPatch(`/api/admin/bookings/${booking.id}`, {
         pickupAddress: form.pickupAddress,
         dropoffAddress: form.dropoffAddress,
+        ...(inferredRoute ? { direction: inferredRoute.direction } : {}),
         pickupDateTime: new Date(form.pickupDateTime).toISOString(),
         flightNumber: form.flightNumber,
         passengerCount: Number(form.passengerCount),
@@ -1793,36 +1975,87 @@ function EditBookingSection({
           </SheetHeader>
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
             <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  Pickup address
-                </Label>
-                <Input
-                  className="h-11 text-base md:h-9 md:text-sm"
-                  value={form.pickupAddress}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, pickupAddress: e.target.value }))
+              <div className="flex flex-col gap-2">
+                <AdminFilterSelectField
+                  label="Pickup · Service zone"
+                  icon={MapPinIcon}
+                  value={pickupMatch?.value ?? ""}
+                  onChange={(value) => {
+                    if (value) {
+                      setPricingDirty(true)
+                      setForm((f) => ({ ...f, pickupAddress: value }))
+                    }
+                  }}
+                  options={locationOptions}
+                  allowClear={false}
+                  searchable
+                  searchPlaceholder="Search zone or airport…"
+                  disabled={configLoading || locationOptions.length === 0}
+                  placeholder={
+                    configLoading
+                      ? "Loading service zones…"
+                      : "Select service zone or airport"
                   }
+                  emptyMessage="No service zones available."
                 />
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    Pickup address
+                  </Label>
+                  <Input
+                    className="h-11 text-base md:h-9 md:text-sm"
+                    value={form.pickupAddress}
+                    onChange={(e) => {
+                      setPricingDirty(true)
+                      setForm((f) => ({ ...f, pickupAddress: e.target.value }))
+                    }}
+                  />
+                </div>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  Drop-off address
-                </Label>
-                <Input
-                  className="h-11 text-base md:h-9 md:text-sm"
-                  value={form.dropoffAddress}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, dropoffAddress: e.target.value }))
+              <div className="flex flex-col gap-2">
+                <AdminFilterSelectField
+                  label="Drop-off · Service zone"
+                  icon={MapPinIcon}
+                  value={dropoffMatch?.value ?? ""}
+                  onChange={(value) => {
+                    if (value) {
+                      setPricingDirty(true)
+                      setForm((f) => ({ ...f, dropoffAddress: value }))
+                    }
+                  }}
+                  options={locationOptions}
+                  allowClear={false}
+                  searchable
+                  searchPlaceholder="Search zone or airport…"
+                  disabled={configLoading || locationOptions.length === 0}
+                  placeholder={
+                    configLoading
+                      ? "Loading service zones…"
+                      : "Select service zone or airport"
                   }
+                  emptyMessage="No service zones available."
                 />
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-xs text-muted-foreground">
+                    Drop-off address
+                  </Label>
+                  <Input
+                    className="h-11 text-base md:h-9 md:text-sm"
+                    value={form.dropoffAddress}
+                    onChange={(e) => {
+                      setPricingDirty(true)
+                      setForm((f) => ({ ...f, dropoffAddress: e.target.value }))
+                    }}
+                  />
+                </div>
               </div>
               <AdminDateTimeField
                 label="Pickup time"
                 value={form.pickupDateTime}
-                onChange={(pickupDateTime) =>
+                onChange={(pickupDateTime) => {
+                  setPricingDirty(true)
                   setForm((f) => ({ ...f, pickupDateTime }))
-                }
+                }}
               />
               <div className="flex flex-col gap-1.5">
                 <Label className="text-xs text-muted-foreground">Flight</Label>
@@ -1868,12 +2101,13 @@ function EditBookingSection({
                   <select
                     className="h-11 rounded-lg border border-input bg-background px-2.5 text-base text-foreground md:h-9 md:text-sm"
                     value={form.vehicleType}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      setPricingDirty(true)
                       setForm((f) => ({
                         ...f,
                         vehicleType: e.target.value as VehicleType,
                       }))
-                    }
+                    }}
                   >
                     {vehicleTypeOptions.map((type) => (
                       <option key={type} value={type}>
@@ -1883,6 +2117,50 @@ function EditBookingSection({
                   </select>
                 </div>
               </div>
+              {pricingDirty && quoteLoading ? (
+                <p className="text-xs text-muted-foreground">
+                  Recalculating fare for updated route…
+                </p>
+              ) : pricingDirty && quoteError ? (
+                <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                  No standard fare found for this route — set the price manually.
+                </p>
+              ) : autoAppliedQuote &&
+                autoAppliedQuote.totalPrice !== booking.totalPrice ? (
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-xs">
+                  <span className="text-foreground">
+                    Fare updated from{" "}
+                    <span className="font-medium tabular-nums">
+                      {formatMoney(booking.totalPrice, booking.currency)}
+                    </span>{" "}
+                    to{" "}
+                    <span className="font-semibold tabular-nums">
+                      {formatMoney(autoAppliedQuote.totalPrice, booking.currency)}
+                    </span>
+                    {autoAppliedQuote.seasonName
+                      ? ` (${autoAppliedQuote.seasonName})`
+                      : ""}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 px-2 text-xs"
+                    onClick={() => {
+                      setForm((f) => ({
+                        ...f,
+                        totalPrice: String(booking.totalPrice),
+                        depositAmount: isCashBooking
+                          ? "0"
+                          : String(booking.depositAmount),
+                      }))
+                      setAutoAppliedQuote(null)
+                    }}
+                  >
+                    Keep {formatMoney(booking.totalPrice, booking.currency)}
+                  </Button>
+                </div>
+              ) : null}
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1.5">
                   <Label className="text-xs text-muted-foreground">
@@ -1895,9 +2173,10 @@ function EditBookingSection({
                     inputMode="decimal"
                     className="h-11 text-base md:h-9 md:text-sm"
                     value={form.totalPrice}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      setAutoAppliedQuote(null)
                       setForm((f) => ({ ...f, totalPrice: e.target.value }))
-                    }
+                    }}
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -1913,8 +2192,27 @@ function EditBookingSection({
                       setForm((f) => ({ ...f, depositAmount: e.target.value }))
                     }
                   />
+                  {isCashBooking ? (
+                    <p className="text-[11px] text-muted-foreground">
+                      Cash payment — no deposit
+                    </p>
+                  ) : null}
                 </div>
               </div>
+              {booking.depositPaid > 0 &&
+              previewBalanceDue !== null &&
+              parsedTotalPrice !== booking.totalPrice ? (
+                <p className="text-xs text-muted-foreground">
+                  Deposit already paid:{" "}
+                  <span className="font-medium tabular-nums text-foreground">
+                    {formatMoney(booking.depositPaid, booking.currency)}
+                  </span>{" "}
+                  · New balance due:{" "}
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {formatMoney(previewBalanceDue, booking.currency)}
+                  </span>
+                </p>
+              ) : null}
               <div className="flex flex-col gap-1.5">
                 <Label className="text-xs text-muted-foreground">Notes</Label>
                 <Input
