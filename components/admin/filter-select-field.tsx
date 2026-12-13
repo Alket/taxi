@@ -5,6 +5,7 @@ import { createPortal } from "react-dom"
 import { type LucideIcon, SearchIcon, XIcon } from "lucide-react"
 
 import { useIsMobile } from "@/hooks/use-mobile"
+import { useIosSheetScroll } from "@/hooks/use-ios-sheet-scroll"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -166,6 +167,16 @@ function DesktopPanel({
   )
 }
 
+function isAppleTouchDevice() {
+  if (typeof navigator === "undefined") return false
+  if (/iP(hone|od|ad)/.test(navigator.userAgent)) return true
+  return (
+    navigator.platform === "MacIntel" &&
+    typeof navigator.maxTouchPoints === "number" &&
+    navigator.maxTouchPoints > 1
+  )
+}
+
 function normalizeSearchText(value: string) {
   return value
     .normalize("NFD")
@@ -209,10 +220,14 @@ export function AdminFilterSelectField({
   searchPlaceholder?: string
 }) {
   const isMobile = useIsMobile()
+  const isIOS = React.useMemo(() => isAppleTouchDevice(), [])
   const [open, setOpen] = React.useState(false)
   const [query, setQuery] = React.useState("")
   const triggerRef = React.useRef<HTMLDivElement>(null)
   const searchInputRef = React.useRef<HTMLInputElement>(null)
+  const mobileListRef = React.useRef<HTMLDivElement>(null)
+
+  useIosSheetScroll(isMobile && open, mobileListRef)
 
   React.useEffect(() => {
     if (!open) {
@@ -249,56 +264,61 @@ export function AdminFilterSelectField({
     label
   const showClear = allowClear && !isCleared && Boolean(value)
 
-  const list = (
-    <div className="flex flex-col gap-1.5">
-      {searchable ? (
-        <div className="relative px-0.5 pt-0.5">
-          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            ref={searchInputRef}
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={searchPlaceholder}
-            className="h-9 pl-8 text-base md:h-8 md:text-sm"
-          />
-        </div>
-      ) : null}
-      <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto overscroll-contain">
-        {options.length === 0 ? (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-            {emptyMessage}
-          </p>
-        ) : filteredOptions.length === 0 ? (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-            No matching results.
-          </p>
-        ) : (
-          filteredOptions.map((option) => (
-            <Button
-              key={option.value}
-              type="button"
-              variant={value === option.value ? "secondary" : "ghost"}
-              className={cn(
-                "h-auto min-h-10 w-full touch-manipulation justify-start px-3 py-2 text-left font-normal md:min-h-9 md:text-sm",
-                value === option.value && "font-medium",
-              )}
-              onClick={() => {
-                onChange(option.value)
-                setOpen(false)
-              }}
-            >
-              <span className="flex min-w-0 flex-col items-start gap-0.5">
-                <span className="truncate">{option.label}</span>
-                {option.description ? (
-                  <span className="truncate text-xs text-muted-foreground">
-                    {option.description}
-                  </span>
-                ) : null}
+  const searchBox = searchable ? (
+    <div className="relative px-0.5 pt-0.5">
+      <SearchIcon className="pointer-events-none absolute top-1/2 left-3 size-3.5 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        ref={searchInputRef}
+        type="search"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder={searchPlaceholder}
+        className="h-10 pl-8 text-base md:h-8 md:text-sm"
+      />
+    </div>
+  ) : null
+
+  const optionItems =
+    options.length === 0 ? (
+      <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+        {emptyMessage}
+      </p>
+    ) : filteredOptions.length === 0 ? (
+      <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+        No matching results.
+      </p>
+    ) : (
+      filteredOptions.map((option) => (
+        <Button
+          key={option.value}
+          type="button"
+          variant={value === option.value ? "secondary" : "ghost"}
+          className={cn(
+            "h-auto min-h-10 w-full touch-manipulation justify-start px-3 py-2 text-left font-normal md:min-h-9 md:text-sm",
+            value === option.value && "font-medium",
+          )}
+          onClick={() => {
+            onChange(option.value)
+            setOpen(false)
+          }}
+        >
+          <span className="flex min-w-0 flex-col items-start gap-0.5">
+            <span className="truncate">{option.label}</span>
+            {option.description ? (
+              <span className="truncate text-xs text-muted-foreground">
+                {option.description}
               </span>
-            </Button>
-          ))
-        )}
+            ) : null}
+          </span>
+        </Button>
+      ))
+    )
+
+  const desktopList = (
+    <div className="flex flex-col gap-1.5">
+      {searchBox}
+      <div className="flex max-h-64 flex-col gap-0.5 overflow-y-auto overscroll-contain">
+        {optionItems}
       </div>
     </div>
   )
@@ -338,16 +358,27 @@ export function AdminFilterSelectField({
       </div>
 
       {isMobile ? (
-        <Sheet open={open} onOpenChange={setOpen}>
+        <Sheet
+          open={open}
+          onOpenChange={setOpen}
+          modal={isIOS ? "trap-focus" : true}
+        >
           <SheetContent
             side="bottom"
-            className="max-h-[min(92dvh,40rem)] gap-0 rounded-t-2xl p-0"
+            className="flex max-h-[min(85dvh,40rem)] flex-col gap-0 overflow-hidden rounded-t-2xl p-0"
           >
-            <SheetHeader className="border-b p-4 pr-12 text-left">
+            <SheetHeader className="shrink-0 border-b p-4 pr-12 text-left">
               <SheetTitle className="text-base">{label || "Select"}</SheetTitle>
             </SheetHeader>
-            <div className="overflow-y-auto overscroll-contain p-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              {list}
+            {searchBox ? (
+              <div className="shrink-0 border-b px-3 py-2.5">{searchBox}</div>
+            ) : null}
+            <div
+              ref={mobileListRef}
+              data-ios-sheet-scroll=""
+              className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-3 pb-[max(1rem,env(safe-area-inset-bottom))] [-webkit-overflow-scrolling:touch]"
+            >
+              {optionItems}
             </div>
           </SheetContent>
         </Sheet>
@@ -357,7 +388,7 @@ export function AdminFilterSelectField({
           onClose={() => setOpen(false)}
           anchorRef={triggerRef}
         >
-          {list}
+          {desktopList}
         </DesktopPanel>
       )}
     </div>
