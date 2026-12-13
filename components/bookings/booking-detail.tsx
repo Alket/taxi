@@ -263,26 +263,34 @@ export function BookingDetail({
               </div>
             </ScrollArea>
 
-            {isAdmin ? (
-              <div className="flex shrink-0 flex-col gap-2 border-t bg-background/95 px-4 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-5">
-                <div className="flex flex-wrap items-center gap-2">
+            <div className="flex shrink-0 flex-col gap-2 border-t bg-background/95 px-4 py-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] backdrop-blur sm:px-5">
+              <div className="flex flex-wrap items-center gap-2">
+                {isAdmin ? (
                   <EditBookingSection
                     booking={booking}
                     onMutated={handleMutated}
                   />
-                  <CancelSection booking={booking} onMutated={handleMutated} />
-                  {canDelete ? (
-                    <DeleteBookingSection
+                ) : null}
+                <ResendEmailSection booking={booking} />
+                {isAdmin ? (
+                  <>
+                    <CancelSection
                       booking={booking}
-                      onDeleted={() => {
-                        onOpenChange(false)
-                        onMutated()
-                      }}
+                      onMutated={handleMutated}
                     />
-                  ) : null}
-                </div>
+                    {canDelete ? (
+                      <DeleteBookingSection
+                        booking={booking}
+                        onDeleted={() => {
+                          onOpenChange(false)
+                          onMutated()
+                        }}
+                      />
+                    ) : null}
+                  </>
+                ) : null}
               </div>
-            ) : null}
+            </div>
           </>
         ) : null}
       </SheetContent>
@@ -1690,6 +1698,7 @@ function EditBookingSection({
 }) {
   const [open, setOpen] = React.useState(false)
   const [pending, setPending] = React.useState(false)
+  const [sendCustomerEmail, setSendCustomerEmail] = React.useState(false)
   const [pricingDirty, setPricingDirty] = React.useState(false)
   const [autoAppliedQuote, setAutoAppliedQuote] = React.useState<{
     totalPrice: number
@@ -1821,6 +1830,7 @@ function EditBookingSection({
       notes: booking.notes || "",
     })
     setPricingDirty(false)
+    setSendCustomerEmail(false)
     setAutoAppliedQuote(null)
     lastAppliedQuoteUrlRef.current = null
   }, [open, booking, isCashBooking])
@@ -1928,20 +1938,36 @@ function EditBookingSection({
   async function save() {
     setPending(true)
     try {
-      await apiPatch(`/api/admin/bookings/${booking.id}`, {
-        pickupAddress: form.pickupAddress,
-        dropoffAddress: form.dropoffAddress,
-        ...(inferredRoute ? { direction: inferredRoute.direction } : {}),
-        pickupDateTime: new Date(form.pickupDateTime).toISOString(),
-        flightNumber: form.flightNumber,
-        passengerCount: Number(form.passengerCount),
-        luggageCount: Number(form.luggageCount),
-        vehicleType: form.vehicleType,
-        totalPrice: Number(form.totalPrice),
-        depositAmount: Number(form.depositAmount),
-        notes: form.notes.trim() || null,
-      })
-      toast.success("Booking updated.")
+      const res = await apiPatch<{ booking: BookingDetail; emailSent?: boolean }>(
+        `/api/admin/bookings/${booking.id}`,
+        {
+          pickupAddress: form.pickupAddress,
+          dropoffAddress: form.dropoffAddress,
+          ...(inferredRoute ? { direction: inferredRoute.direction } : {}),
+          pickupDateTime: new Date(form.pickupDateTime).toISOString(),
+          flightNumber: form.flightNumber,
+          passengerCount: Number(form.passengerCount),
+          luggageCount: Number(form.luggageCount),
+          vehicleType: form.vehicleType,
+          totalPrice: Number(form.totalPrice),
+          depositAmount: Number(form.depositAmount),
+          notes: form.notes.trim() || null,
+          sendCustomerEmail,
+        },
+      )
+      if (sendCustomerEmail) {
+        if (res.emailSent) {
+          toast.success(
+            `Booking updated and email sent to ${booking.customer.email}.`,
+          )
+        } else {
+          toast.warning(
+            "Booking updated, but the email could not be sent. Check SMTP settings.",
+          )
+        }
+      } else {
+        toast.success("Booking updated.")
+      }
       setOpen(false)
       onMutated()
     } catch (err) {
@@ -2223,6 +2249,25 @@ function EditBookingSection({
                   }
                 />
               </div>
+              {booking.customer.email ? (
+                <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border bg-muted/30 px-3 py-2.5 text-sm">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-4 rounded border-input accent-primary"
+                    checked={sendCustomerEmail}
+                    onChange={(e) => setSendCustomerEmail(e.target.checked)}
+                    disabled={pending}
+                  />
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="font-medium leading-tight">
+                      Send updated booking email to customer
+                    </span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {booking.customer.email}
+                    </span>
+                  </span>
+                </label>
+              ) : null}
             </div>
           </div>
           <div className="flex shrink-0 flex-col gap-2 border-t bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:flex-row sm:justify-end">
@@ -2238,11 +2283,93 @@ function EditBookingSection({
               onClick={() => void save()}
               disabled={pending}
             >
-              {pending ? "Saving…" : "Save changes"}
+              {pending
+                ? sendCustomerEmail
+                  ? "Saving & emailing…"
+                  : "Saving…"
+                : sendCustomerEmail
+                  ? "Save & send email"
+                  : "Save changes"}
             </Button>
           </div>
         </SheetContent>
       </Sheet>
+    </>
+  )
+}
+
+function ResendEmailSection({ booking }: { booking: BookingDetail }) {
+  const [open, setOpen] = React.useState(false)
+  const [pending, setPending] = React.useState(false)
+
+  if (
+    !booking.customer.email ||
+    booking.status === "pending" ||
+    booking.status === "abandoned" ||
+    booking.status === "cancelled"
+  ) {
+    return null
+  }
+
+  async function resend() {
+    setPending(true)
+    try {
+      const res = await apiPost<{ sent: boolean; to: string }>(
+        `/api/admin/bookings/${booking.id}/resend-email`,
+        { variant: "updated" },
+      )
+      toast.success(`Updated booking email sent to ${res.to}.`)
+      setOpen(false)
+    } catch (err) {
+      toast.error((err as Error).message)
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="h-9 flex-1 touch-manipulation"
+        disabled={pending}
+        onClick={() => setOpen(true)}
+      >
+        <MailIcon data-icon="inline-start" />
+        Resend email
+      </Button>
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Send updated booking email?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will email the latest booking details for{" "}
+              <span className="font-mono font-medium text-foreground">
+                {booking.referenceCode}
+              </span>{" "}
+              to{" "}
+              <span className="font-medium text-foreground">
+                {booking.customer.email}
+              </span>
+              .
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={pending}
+              onClick={(e) => {
+                e.preventDefault()
+                void resend()
+              }}
+            >
+              {pending ? "Sending…" : "Send email"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }

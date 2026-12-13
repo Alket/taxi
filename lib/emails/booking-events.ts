@@ -617,6 +617,119 @@ export async function sendCustomerBookingConfirmation(
   }
 }
 
+export async function sendCustomerBookingUpdated(
+  bookingId: string,
+  opts?: { variant?: "updated" | "confirmation" },
+): Promise<SendResult> {
+  try {
+    if (!(await isMailConfigured())) return { sent: false }
+    const settings = await getSettings()
+    const booking = await loadBooking(bookingId)
+    if (!booking?.customer.email) return { sent: false }
+
+    const legs = await loadTripLegs(booking)
+    const isRoundTrip = legs.length > 1
+    const refs = tripReferenceLabel(legs)
+    const company = companyName(settings)
+    const manageUrl = manageBookingUrl()
+    const cashOnArrival = isCashOnArrivalBooking(booking)
+    const isUpdated = (opts?.variant ?? "updated") === "updated"
+
+    const subject = isUpdated
+      ? isRoundTrip
+        ? `Round trip updated — ${refs}`
+        : `Booking updated — ${booking.referenceCode}`
+      : isRoundTrip
+        ? `Round trip confirmed — ${refs}`
+        : `Booking confirmed — ${booking.referenceCode}`
+
+    const title = isUpdated
+      ? isRoundTrip
+        ? "Your round trip has been updated"
+        : "Your booking has been updated"
+      : isRoundTrip
+        ? "Your round trip is booked"
+        : "Your transfer is booked"
+
+    const text = [
+      `Hi ${booking.customer.name},`,
+      "",
+      isUpdated
+        ? isRoundTrip
+          ? `Your round-trip transfer with ${company} has been updated. Here are your latest ride details:`
+          : `Your transfer with ${company} has been updated. Here are your latest ride details:`
+        : isRoundTrip
+          ? `Your round-trip transfer with ${company} is confirmed.`
+          : `Your transfer with ${company} is confirmed.`,
+      "",
+      ...tripCustomerTextLines(legs),
+      "",
+      ...tripPriceTextLines(legs),
+      "",
+      ...(cashOnArrival
+        ? [
+            "Payment: Pay the full amount in cash to your driver at pickup.",
+            "Cancellation: No deposit is collected. If you need to cancel, notify us as soon as possible so we can inform your driver.",
+            "",
+          ]
+        : [
+            "Cancellation: No deposit is collected. If you need to cancel, notify us as soon as possible so we can inform your driver.",
+            "",
+          ]),
+      `Manage: ${manageUrl}`,
+      supportLine(settings),
+    ].join("\n")
+
+    const html = renderBookingTripEmail({
+      audience: "customer",
+      bookingId: booking.id,
+      legs,
+      settings,
+      title,
+      preheader: isUpdated
+        ? isRoundTrip
+          ? `Updated details for round trip ${refs}`
+          : `Updated details for booking ${booking.referenceCode}`
+        : isRoundTrip
+          ? `Round trip ${refs} is confirmed`
+          : `Booking ${booking.referenceCode} is confirmed`,
+      introHtml: isUpdated
+        ? `Hi ${escapeHtml(booking.customer.name)}, your booking with <strong>${escapeHtml(company)}</strong> has been updated. ${
+            isRoundTrip
+              ? "Your latest outbound and return ride details are below."
+              : "Your latest ride details are below."
+          }${
+            cashOnArrival
+              ? "<br/><br/>Payment: pay the full amount in cash to your driver at pickup.<br/><br/>Cancellation: no deposit is collected. If you need to cancel, notify us as soon as possible so we can inform your driver."
+              : "<br/><br/>Cancellation: no deposit is collected. If you need to cancel, notify us as soon as possible so we can inform your driver."
+          }`
+        : `Hi ${escapeHtml(booking.customer.name)}, thanks for choosing <strong>${escapeHtml(company)}</strong>. ${
+            isRoundTrip
+              ? "Your outbound and return ride details are below."
+              : "Your ride details are below."
+          }${
+            cashOnArrival
+              ? "<br/><br/>Payment: pay the full amount in cash to your driver at pickup.<br/><br/>Cancellation: no deposit is collected. If you need to cancel, notify us as soon as possible so we can inform your driver."
+              : "<br/><br/>Cancellation: no deposit is collected. If you need to cancel, notify us as soon as possible so we can inform your driver."
+          }`,
+    })
+
+    return logAndSend({
+      to: booking.customer.email,
+      subject,
+      text,
+      html,
+      type: "confirmation",
+      bookingId: booking.id,
+      customerId: booking.customerId,
+      replyTo: safeReplyTo(settings),
+    })
+  } catch (error) {
+    console.error("[mail] customer booking update email failed:", error)
+    return { sent: false }
+  }
+}
+
 export async function sendAdminNewBooking(
   bookingId: string,
 ): Promise<SendResult> {

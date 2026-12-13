@@ -33,10 +33,15 @@ const updateBookingSchema = z
     direction: z
       .enum(["airport_to_dest", "dest_to_airport", "zone_to_zone"])
       .optional(),
+    sendCustomerEmail: z.boolean().optional(),
   })
-  .refine((value) => Object.keys(value).length > 0, {
-    message: "No fields provided.",
-  })
+  .refine(
+    (value) =>
+      Object.keys(value).some((key) => key !== "sendCustomerEmail"),
+    {
+      message: "No fields provided.",
+    },
+  )
 
 type RouteContext = {
   params: Promise<{ id: string }>
@@ -104,7 +109,8 @@ export async function PATCH(request: Request, context: RouteContext) {
   const previousPickup = existing.pickupDateTime
   let pickupChanged = false
 
-  const data: Record<string, unknown> = { ...parsed.data }
+  const { sendCustomerEmail, ...updateFields } = parsed.data
+  const data: Record<string, unknown> = { ...updateFields }
 
   if (parsed.data.pickupDateTime) {
     const pickupDateTime = new Date(parsed.data.pickupDateTime)
@@ -196,7 +202,21 @@ export async function PATCH(request: Request, context: RouteContext) {
     include: bookingDetailInclude,
   })
 
-  if (pickupChanged) {
+  let emailSent: boolean | null = null
+  if (sendCustomerEmail) {
+    try {
+      const { sendAdminDateChange, sendCustomerBookingUpdated } = await import(
+        "@/lib/emails/booking-events"
+      )
+      const res = await sendCustomerBookingUpdated(id, { variant: "updated" })
+      emailSent = res.sent
+      if (pickupChanged) {
+        await sendAdminDateChange(id, previousPickup)
+      }
+    } catch {
+      emailSent = false
+    }
+  } else if (pickupChanged) {
     try {
       const { notifyBookingDateChanged } = await import(
         "@/lib/emails/booking-events"
@@ -207,7 +227,10 @@ export async function PATCH(request: Request, context: RouteContext) {
     }
   }
 
-  return NextResponse.json({ booking: serializeBookingDetail(updated) })
+  return NextResponse.json({
+    booking: serializeBookingDetail(updated),
+    ...(emailSent !== null ? { emailSent } : {}),
+  })
 }
 
 export async function DELETE(request: Request, context: RouteContext) {

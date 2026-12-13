@@ -246,6 +246,7 @@ export function renderBookingTripEmail(opts: {
   bookingId: string
   legs: BookingTripLeg[]
   settings: Settings
+  title?: string
   introHtml?: string
   preheader?: string
 }): string {
@@ -264,13 +265,14 @@ export function renderBookingTripEmail(opts: {
   const perLeg = money(averageLegFare(legs), currency)
 
   const title =
-    opts.audience === "admin"
+    opts.title?.trim() ||
+    (opts.audience === "admin"
       ? isRoundTrip
         ? "New round trip received"
         : "New single trip received"
       : isRoundTrip
         ? "Your round trip is booked"
-        : "Your transfer is booked"
+        : "Your transfer is booked")
 
   const defaultIntro =
     opts.audience === "admin"
