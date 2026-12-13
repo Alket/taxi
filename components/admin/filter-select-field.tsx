@@ -67,18 +67,21 @@ function DesktopPanel({
       const el = anchorRef.current
       if (!el) return
 
-      const sheet = el.closest(
-        '[data-slot="sheet-content"]',
+      const modal = el.closest(
+        '[data-slot="sheet-content"], [data-slot="dialog-content"]',
       ) as HTMLElement | null
+      const isDialog = modal?.getAttribute("data-slot") === "dialog-content"
       const r = el.getBoundingClientRect()
       const width = Math.min(360, Math.max(r.width, 240))
       const panelHeight = panelRef.current?.offsetHeight ?? 280
 
-      if (sheet) {
-        // Keep the menu inside the booking sheet (modal focus scope + no clip).
-        const sr = sheet.getBoundingClientRect()
-        const spaceBelow = sr.bottom - r.bottom - 12
-        const spaceAbove = r.top - sr.top - 12
+      if (modal) {
+        // Keep the menu inside the modal (focus scope + no clip).
+        const sr = modal.getBoundingClientRect()
+        const spaceBelow = isDialog
+          ? window.innerHeight - r.bottom - 12
+          : sr.bottom - r.bottom - 12
+        const spaceAbove = isDialog ? r.top - 12 : r.top - sr.top - 12
         const openUp =
           spaceBelow < Math.min(panelHeight, 280) && spaceAbove > spaceBelow
 
@@ -88,9 +91,11 @@ function DesktopPanel({
         let left = r.left - sr.left
         left = Math.min(left, sr.width - width - 8)
         left = Math.max(8, left)
-        top = Math.max(8, Math.min(top, sr.height - panelHeight - 8))
+        if (!isDialog) {
+          top = Math.max(8, Math.min(top, sr.height - panelHeight - 8))
+        }
 
-        setContainer(sheet)
+        setContainer(modal)
         setPos({ top, left, width, strategy: "absolute" })
       } else {
         let left = r.left

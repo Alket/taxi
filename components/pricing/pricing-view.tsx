@@ -216,6 +216,7 @@ export function PricingView() {
                 {isAdmin ? (
                   <AddRuleDialog
                     zones={zones}
+                    existingRules={allRules}
                     defaultZoneId={zoneFilter !== "all" ? zoneFilter : ""}
                     onCreated={() => void mutateRules()}
                   />
@@ -1250,29 +1251,39 @@ function RuleRow({
 
 function AddRuleDialog({
   zones,
+  existingRules,
   defaultZoneId,
   onCreated,
 }: {
   zones: Zone[]
+  existingRules: PricingRule[]
   defaultZoneId: string
   onCreated: () => void
 }) {
   const [open, setOpen] = React.useState(false)
   const [zoneId, setZoneId] = React.useState(defaultZoneId)
-  const [vehicleType, setVehicleType] = React.useState<VehicleType>("sedan")
-  const [priceInput, setPriceInput] = React.useState("")
+  const [sedanPrice, setSedanPrice] = React.useState("")
+  const [minivanPrice, setMinivanPrice] = React.useState("")
   const [pending, setPending] = React.useState(false)
 
-  const zoneItems = React.useMemo(() => {
-    const map: Record<string, React.ReactNode> = {}
-    for (const z of zones) map[z.id] = z.name
+  const zoneOptions = React.useMemo(
+    () => zones.map((z) => ({ value: z.id, label: z.name })),
+    [zones],
+  )
+
+  const existingByVehicle = React.useMemo(() => {
+    const map: Partial<Record<VehicleType, PricingRule>> = {}
+    if (!zoneId) return map
+    for (const r of existingRules) {
+      if (r.zoneId === zoneId) map[r.vehicleType] = r
+    }
     return map
-  }, [zones])
+  }, [existingRules, zoneId])
 
   function reset() {
     setZoneId(defaultZoneId)
-    setVehicleType("sedan")
-    setPriceInput("")
+    setSedanPrice("")
+    setMinivanPrice("")
   }
 
   async function submit(e?: React.FormEvent) {
@@ -1281,25 +1292,65 @@ function AddRuleDialog({
       toast.error("Please select a zone.")
       return
     }
-    const price = Number(priceInput)
-    if (!(price > 0)) {
-      toast.error("Price must be a positive number.")
+
+    const toCreate: { vehicleType: VehicleType; price: number }[] = []
+    if (!existingByVehicle.sedan && sedanPrice.trim() !== "") {
+      const price = Number(sedanPrice)
+      if (!(price > 0)) {
+        toast.error("Sedan price must be a positive number.")
+        return
+      }
+      toCreate.push({ vehicleType: "sedan", price })
+    }
+    if (!existingByVehicle.minivan && minivanPrice.trim() !== "") {
+      const price = Number(minivanPrice)
+      if (!(price > 0)) {
+        toast.error("Minivan price must be a positive number.")
+        return
+      }
+      toCreate.push({ vehicleType: "minivan", price })
+    }
+
+    if (toCreate.length === 0) {
+      toast.error("Enter a price for Sedan, Minivan, or both.")
       return
     }
+
     setPending(true)
     try {
-      const res = await apiPost<RuleSyncResponse>("/api/admin/pricing-rules", {
-        zoneId,
-        vehicleType,
-        baseFare: price,
-        minFare: price,
-      })
-      toast.success(formatRuleSavedToast("Pricing rule added.", res))
-      setOpen(false)
-      reset()
-      onCreated()
-    } catch (err) {
-      toast.error((err as Error).message)
+      let lastRes: RuleSyncResponse | undefined
+      const created: VehicleType[] = []
+      const errors: string[] = []
+
+      for (const item of toCreate) {
+        try {
+          lastRes = await apiPost<RuleSyncResponse>("/api/admin/pricing-rules", {
+            zoneId,
+            vehicleType: item.vehicleType,
+            baseFare: item.price,
+            minFare: item.price,
+          })
+          created.push(item.vehicleType)
+        } catch (err) {
+          errors.push(
+            `${VEHICLE_LABELS[item.vehicleType]}: ${(err as Error).message}`,
+          )
+        }
+      }
+
+      if (created.length > 0) {
+        const label = created.map((v) => VEHICLE_LABELS[v]).join(" & ")
+        toast.success(
+          formatRuleSavedToast(`Added ${label} pricing rule.`, lastRes),
+        )
+        onCreated()
+      }
+      if (errors.length > 0) {
+        toast.error(errors.join(" · "))
+      } else {
+        setOpen(false)
+        reset()
+      }
     } finally {
       setPending(false)
     }
@@ -1325,78 +1376,108 @@ function AddRuleDialog({
         <PlusIcon data-icon="inline-start" />
         Add rule
       </Button>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="overflow-visible sm:max-w-md">
         <form onSubmit={(e) => void submit(e)}>
           <DialogHeader>
             <DialogTitle>Add pricing rule</DialogTitle>
             <DialogDescription>
-              Define Tirana Airport (TIA) fares for a zone and vehicle type.
+              Define Tirana Airport (TIA) fares for Sedan, Minivan, or both at
+              once.
             </DialogDescription>
           </DialogHeader>
           <div className="my-4 flex flex-col gap-4">
+            <AdminFilterSelectField
+              label="Zone"
+              icon={MapPinIcon}
+              value={zoneId}
+              onChange={(value) => setZoneId(value)}
+              options={zoneOptions}
+              allowClear={false}
+              searchable
+              searchPlaceholder="Search zone…"
+              placeholder="Select zone"
+              emptyMessage="No zones available."
+              disabled={pending}
+            />
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <Label className="text-xs text-muted-foreground">Zone</Label>
-                <Select
-                  value={zoneId}
-                  onValueChange={(value) => {
-                    if (value) setZoneId(value)
-                  }}
-                  items={zoneItems}
+                <Label
+                  htmlFor="add-rule-sedan-price"
+                  className="text-xs text-muted-foreground"
                 >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select zone" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {zones.map((z) => (
-                      <SelectItem key={z.id} value={z.id}>
-                        {z.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  Sedan price
+                </Label>
+                <MoneyInput
+                  id="add-rule-sedan-price"
+                  value={sedanPrice}
+                  onChange={(e) => setSedanPrice(e.target.value)}
+                  placeholder={
+                    existingByVehicle.sedan
+                      ? `Set (${formatMoney(Math.max(existingByVehicle.sedan.baseFare, existingByVehicle.sedan.minFare), existingByVehicle.sedan.currency)})`
+                      : "e.g. 40"
+                  }
+                  disabled={pending || Boolean(existingByVehicle.sedan)}
+                />
+                {existingByVehicle.sedan ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    Already set (
+                    {formatMoney(
+                      Math.max(
+                        existingByVehicle.sedan.baseFare,
+                        existingByVehicle.sedan.minFare,
+                      ),
+                      existingByVehicle.sedan.currency,
+                    )}
+                    )
+                  </p>
+                ) : null}
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label className="text-xs text-muted-foreground">Vehicle</Label>
-                <Select
-                  value={vehicleType}
-                  onValueChange={(v) => setVehicleType(v as VehicleType)}
-                  items={VEHICLE_ITEMS}
+                <Label
+                  htmlFor="add-rule-minivan-price"
+                  className="text-xs text-muted-foreground"
                 >
-                  <SelectTrigger className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {VEHICLE_TYPES.map((v) => (
-                      <SelectItem key={v} value={v}>
-                        {VEHICLE_LABELS[v]}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  Minivan price
+                </Label>
+                <MoneyInput
+                  id="add-rule-minivan-price"
+                  value={minivanPrice}
+                  onChange={(e) => setMinivanPrice(e.target.value)}
+                  placeholder={
+                    existingByVehicle.minivan
+                      ? `Set (${formatMoney(Math.max(existingByVehicle.minivan.baseFare, existingByVehicle.minivan.minFare), existingByVehicle.minivan.currency)})`
+                      : "e.g. 60"
+                  }
+                  disabled={pending || Boolean(existingByVehicle.minivan)}
+                />
+                {existingByVehicle.minivan ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    Already set (
+                    {formatMoney(
+                      Math.max(
+                        existingByVehicle.minivan.baseFare,
+                        existingByVehicle.minivan.minFare,
+                      ),
+                      existingByVehicle.minivan.currency,
+                    )}
+                    )
+                  </p>
+                ) : null}
               </div>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label
-                htmlFor="add-rule-price"
-                className="text-xs text-muted-foreground"
-              >
-                Price
-              </Label>
-              <MoneyInput
-                id="add-rule-price"
-                value={priceInput}
-                onChange={(e) => setPriceInput(e.target.value)}
-                placeholder="40"
-                disabled={pending}
-              />
             </div>
           </div>
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>
               Cancel
             </DialogClose>
-            <Button type="submit" disabled={pending}>
+            <Button
+              type="submit"
+              disabled={
+                pending ||
+                (Boolean(existingByVehicle.sedan) &&
+                  Boolean(existingByVehicle.minivan))
+              }
+            >
               {pending ? (
                 <>
                   <Loader2Icon
@@ -1431,6 +1512,9 @@ function CityCorridorsPanel({
   )
   const fares = data?.fares ?? []
   const [search, setSearch] = React.useState("")
+  const [vehicleFilter, setVehicleFilter] = React.useState<"all" | VehicleType>(
+    "all",
+  )
 
   const activeCount = React.useMemo(
     () => fares.filter((f) => f.active).length,
@@ -1439,65 +1523,110 @@ function CityCorridorsPanel({
 
   const filteredFares = React.useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return fares
-    return fares.filter((f) =>
-      `${f.zoneAName} ${f.zoneBName} ${VEHICLE_LABELS[f.vehicleType]}`
+    return fares.filter((f) => {
+      if (vehicleFilter !== "all" && f.vehicleType !== vehicleFilter) {
+        return false
+      }
+      if (!q) return true
+      return `${f.zoneAName} ${f.zoneBName} ${VEHICLE_LABELS[f.vehicleType]}`
         .toLowerCase()
-        .includes(q),
-    )
-  }, [fares, search])
+        .includes(q)
+    })
+  }, [fares, search, vehicleFilter])
+
+  const hasActiveFilters = search.trim().length > 0 || vehicleFilter !== "all"
 
   return (
     <Card className="min-w-0 gap-0 py-0">
-      <CardHeader className="flex-col items-stretch gap-3 border-b py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <CardTitle className="text-base font-semibold">
-              City corridors
-            </CardTitle>
-            {!isLoading && fares.length > 0 ? (
-              <Badge variant="outline" className="tabular-nums">
-                {activeCount}/{fares.length} active
-              </Badge>
-            ) : null}
-          </div>
-          <CardDescription className="mt-0.5 text-xs">
-            Symmetric city ↔ city fares (e.g. Sarandë ↔ Tirana City). Separate
-            from airport pricing.
-          </CardDescription>
-        </div>
-
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          {fares.length > 4 ? (
-            <div className="relative w-full sm:w-52">
-              <SearchIcon
-                aria-hidden
-                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Filter corridors…"
-                aria-label="Filter city corridors"
-                className="h-9 pl-8 pr-8 text-sm"
-              />
-              {search ? (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  aria-label="Clear corridor search"
-                  className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
-                >
-                  <XIcon className="size-3.5" />
-                </button>
+      <CardHeader className="flex-col items-stretch gap-3 border-b py-4">
+        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle className="text-base font-semibold">
+                City corridors
+              </CardTitle>
+              {!isLoading && fares.length > 0 ? (
+                <Badge variant="outline" className="tabular-nums">
+                  {activeCount}/{fares.length} active
+                </Badge>
               ) : null}
             </div>
-          ) : null}
+            <CardDescription className="mt-0.5 text-xs">
+              Symmetric city ↔ city fares (e.g. Sarandë ↔ Tirana City). Separate
+              from airport pricing.
+            </CardDescription>
+          </div>
 
           {canManage ? (
-            <AddCorridorDialog zones={zones} onCreated={() => void mutate()} />
+            <AddCorridorDialog
+              zones={zones}
+              existingFares={fares}
+              onCreated={() => void mutate()}
+            />
           ) : null}
         </div>
+
+        {fares.length > 0 ? (
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setVehicleFilter("all")}
+                aria-pressed={vehicleFilter === "all"}
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                  vehicleFilter === "all"
+                    ? "border-primary bg-primary text-primary-foreground"
+                    : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                )}
+              >
+                All vehicles
+              </button>
+              {VEHICLE_TYPES.map((vt) => (
+                <button
+                  key={vt}
+                  type="button"
+                  onClick={() => setVehicleFilter(vt)}
+                  aria-pressed={vehicleFilter === vt}
+                  className={cn(
+                    "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                    vehicleFilter === vt
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground",
+                  )}
+                >
+                  {VEHICLE_LABELS[vt]}
+                </button>
+              ))}
+            </div>
+
+            {fares.length > 4 ? (
+              <div className="relative w-full sm:w-52">
+                <SearchIcon
+                  aria-hidden
+                  className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+                />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Filter corridors…"
+                  aria-label="Filter city corridors"
+                  className="h-9 pl-8 pr-8 text-sm"
+                />
+                {search ? (
+                  <button
+                    type="button"
+                    onClick={() => setSearch("")}
+                    aria-label="Clear corridor search"
+                    className="absolute top-1/2 right-2 -translate-y-1/2 rounded-sm p-0.5 text-muted-foreground hover:text-foreground"
+                  >
+                    <XIcon className="size-3.5" />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </CardHeader>
 
       <CardContent className="p-0">
@@ -1522,11 +1651,11 @@ function CityCorridorsPanel({
           ) : (
             <Empty className="py-10">
               <EmptyTitle>
-                {search ? "No matching corridors" : "No city corridors"}
+                {hasActiveFilters ? "No matching corridors" : "No city corridors"}
               </EmptyTitle>
               <EmptyDescription>
-                {search
-                  ? `No corridors match "${search}".`
+                {hasActiveFilters
+                  ? "Try clearing your vehicle or search filter."
                   : canManage
                     ? "Add a corridor to sell city-to-city transfers."
                     : "No city corridor fares yet."}
@@ -1575,11 +1704,13 @@ function CityCorridorsPanel({
                   <TableCell colSpan={canManage ? 5 : 4}>
                     <Empty className="py-10">
                       <EmptyTitle>
-                        {search ? "No matching corridors" : "No city corridors"}
+                        {hasActiveFilters
+                          ? "No matching corridors"
+                          : "No city corridors"}
                       </EmptyTitle>
                       <EmptyDescription>
-                        {search
-                          ? `No corridors match "${search}".`
+                        {hasActiveFilters
+                          ? "Try clearing your vehicle or search filter."
                           : canManage
                             ? "Add Sarandë ↔ Tirana City (or other pairs) to enable booking."
                             : "No city corridor fares yet."}
@@ -2050,28 +2181,53 @@ function CorridorMobileCard({
 
 function AddCorridorDialog({
   zones,
+  existingFares,
   onCreated,
 }: {
   zones: Zone[]
+  existingFares: InterZoneFare[]
   onCreated: () => void
 }) {
   const [open, setOpen] = React.useState(false)
   const [zoneAId, setZoneAId] = React.useState("")
   const [zoneBId, setZoneBId] = React.useState("")
-  const [vehicleType, setVehicleType] = React.useState<VehicleType>("sedan")
-  const [priceInput, setPriceInput] = React.useState("120")
+  const [sedanPrice, setSedanPrice] = React.useState("")
+  const [minivanPrice, setMinivanPrice] = React.useState("")
   const [pending, setPending] = React.useState(false)
 
-  const zoneItems = React.useMemo(
-    () => Object.fromEntries(zones.map((z) => [z.id, z.name])),
-    [zones],
+  const cityAOptions = React.useMemo(
+    () =>
+      zones
+        .filter((z) => z.id !== zoneBId)
+        .map((z) => ({ value: z.id, label: z.name })),
+    [zones, zoneBId],
   )
+
+  const cityBOptions = React.useMemo(
+    () =>
+      zones
+        .filter((z) => z.id !== zoneAId)
+        .map((z) => ({ value: z.id, label: z.name })),
+    [zones, zoneAId],
+  )
+
+  const existingByVehicle = React.useMemo(() => {
+    const map: Partial<Record<VehicleType, InterZoneFare>> = {}
+    if (!zoneAId || !zoneBId || zoneAId === zoneBId) return map
+    for (const f of existingFares) {
+      const samePair =
+        (f.zoneAId === zoneAId && f.zoneBId === zoneBId) ||
+        (f.zoneAId === zoneBId && f.zoneBId === zoneAId)
+      if (samePair) map[f.vehicleType] = f
+    }
+    return map
+  }, [existingFares, zoneAId, zoneBId])
 
   function reset() {
     setZoneAId("")
     setZoneBId("")
-    setVehicleType("sedan")
-    setPriceInput("120")
+    setSedanPrice("")
+    setMinivanPrice("")
   }
 
   async function submit(e?: React.FormEvent) {
@@ -2084,26 +2240,63 @@ function AddCorridorDialog({
       toast.error("Pick two different cities.")
       return
     }
-    const price = Number(priceInput)
-    if (!(price > 0)) {
-      toast.error("Price must be a positive number.")
+
+    const toCreate: { vehicleType: VehicleType; price: number }[] = []
+    if (!existingByVehicle.sedan && sedanPrice.trim() !== "") {
+      const price = Number(sedanPrice)
+      if (!(price > 0)) {
+        toast.error("Sedan price must be a positive number.")
+        return
+      }
+      toCreate.push({ vehicleType: "sedan", price })
+    }
+    if (!existingByVehicle.minivan && minivanPrice.trim() !== "") {
+      const price = Number(minivanPrice)
+      if (!(price > 0)) {
+        toast.error("Minivan price must be a positive number.")
+        return
+      }
+      toCreate.push({ vehicleType: "minivan", price })
+    }
+
+    if (toCreate.length === 0) {
+      toast.error("Enter a price for Sedan, Minivan, or both.")
       return
     }
+
     setPending(true)
     try {
-      await apiPost("/api/admin/inter-zone-fares", {
-        zoneAId,
-        zoneBId,
-        vehicleType,
-        baseFare: price,
-        minFare: price,
-      })
-      toast.success("City corridor added.")
-      setOpen(false)
-      reset()
-      onCreated()
-    } catch (err) {
-      toast.error((err as Error).message)
+      const created: VehicleType[] = []
+      const errors: string[] = []
+
+      for (const item of toCreate) {
+        try {
+          await apiPost("/api/admin/inter-zone-fares", {
+            zoneAId,
+            zoneBId,
+            vehicleType: item.vehicleType,
+            baseFare: item.price,
+            minFare: item.price,
+          })
+          created.push(item.vehicleType)
+        } catch (err) {
+          errors.push(
+            `${VEHICLE_LABELS[item.vehicleType]}: ${(err as Error).message}`,
+          )
+        }
+      }
+
+      if (created.length > 0) {
+        const label = created.map((v) => VEHICLE_LABELS[v]).join(" & ")
+        toast.success(`Added ${label} corridor fare.`)
+        onCreated()
+      }
+      if (errors.length > 0) {
+        toast.error(errors.join(" · "))
+      } else {
+        setOpen(false)
+        reset()
+      }
     } finally {
       setPending(false)
     }
@@ -2125,94 +2318,122 @@ function AddCorridorDialog({
         <PlusIcon data-icon="inline-start" />
         Add corridor
       </Button>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="overflow-visible sm:max-w-md">
         <form onSubmit={(e) => void submit(e)}>
           <DialogHeader>
             <DialogTitle>Add city corridor</DialogTitle>
             <DialogDescription>
-              Same fare both directions. Create sedan and minivan separately.
+              Same fare both directions. Enter Sedan, Minivan, or both at once.
             </DialogDescription>
           </DialogHeader>
           <div className="my-4 flex flex-col gap-3.5">
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-xs text-muted-foreground">City A</Label>
-                <Select
-                  value={zoneAId}
-                  onValueChange={(v) => setZoneAId(v ?? "")}
-                  items={zoneItems}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select city" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {zones.map((z) => (
-                      <SelectItem key={z.id} value={z.id}>
-                        {z.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-xs text-muted-foreground">City B</Label>
-                <Select
-                  value={zoneBId}
-                  onValueChange={(v) => setZoneBId(v ?? "")}
-                  items={zoneItems}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select city" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {zones.map((z) => (
-                      <SelectItem key={z.id} value={z.id}>
-                        {z.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-xs text-muted-foreground">Vehicle</Label>
-              <Select
-                value={vehicleType}
-                onValueChange={(v) => setVehicleType(v as VehicleType)}
-                items={VEHICLE_ITEMS}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {VEHICLE_TYPES.map((v) => (
-                    <SelectItem key={v} value={v}>
-                      {VEHICLE_LABELS[v]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label
-                htmlFor="add-corridor-price"
-                className="text-xs text-muted-foreground"
-              >
-                Price
-              </Label>
-              <MoneyInput
-                id="add-corridor-price"
-                value={priceInput}
-                onChange={(e) => setPriceInput(e.target.value)}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <AdminFilterSelectField
+                label="City A"
+                icon={MapPinIcon}
+                value={zoneAId}
+                onChange={(v) => setZoneAId(v)}
+                options={cityAOptions}
+                allowClear={false}
+                searchable
+                searchPlaceholder="Search city…"
+                placeholder="Select city"
+                emptyMessage="No cities available."
                 disabled={pending}
               />
+              <AdminFilterSelectField
+                label="City B"
+                icon={MapPinIcon}
+                value={zoneBId}
+                onChange={(v) => setZoneBId(v)}
+                options={cityBOptions}
+                allowClear={false}
+                searchable
+                searchPlaceholder="Search city…"
+                placeholder="Select city"
+                emptyMessage="No cities available."
+                disabled={pending}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label
+                  htmlFor="add-corridor-sedan-price"
+                  className="text-xs text-muted-foreground"
+                >
+                  Sedan price
+                </Label>
+                <MoneyInput
+                  id="add-corridor-sedan-price"
+                  value={sedanPrice}
+                  onChange={(e) => setSedanPrice(e.target.value)}
+                  placeholder={
+                    existingByVehicle.sedan
+                      ? `Set (${formatMoney(Math.max(existingByVehicle.sedan.baseFare, existingByVehicle.sedan.minFare), existingByVehicle.sedan.currency)})`
+                      : "e.g. 120"
+                  }
+                  disabled={pending || Boolean(existingByVehicle.sedan)}
+                />
+                {existingByVehicle.sedan ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    Already set (
+                    {formatMoney(
+                      Math.max(
+                        existingByVehicle.sedan.baseFare,
+                        existingByVehicle.sedan.minFare,
+                      ),
+                      existingByVehicle.sedan.currency,
+                    )}
+                    )
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label
+                  htmlFor="add-corridor-minivan-price"
+                  className="text-xs text-muted-foreground"
+                >
+                  Minivan price
+                </Label>
+                <MoneyInput
+                  id="add-corridor-minivan-price"
+                  value={minivanPrice}
+                  onChange={(e) => setMinivanPrice(e.target.value)}
+                  placeholder={
+                    existingByVehicle.minivan
+                      ? `Set (${formatMoney(Math.max(existingByVehicle.minivan.baseFare, existingByVehicle.minivan.minFare), existingByVehicle.minivan.currency)})`
+                      : "e.g. 160"
+                  }
+                  disabled={pending || Boolean(existingByVehicle.minivan)}
+                />
+                {existingByVehicle.minivan ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    Already set (
+                    {formatMoney(
+                      Math.max(
+                        existingByVehicle.minivan.baseFare,
+                        existingByVehicle.minivan.minFare,
+                      ),
+                      existingByVehicle.minivan.currency,
+                    )}
+                    )
+                  </p>
+                ) : null}
+              </div>
             </div>
           </div>
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="outline" />}>
               Cancel
             </DialogClose>
-            <Button type="submit" disabled={pending}>
+            <Button
+              type="submit"
+              disabled={
+                pending ||
+                (Boolean(existingByVehicle.sedan) &&
+                  Boolean(existingByVehicle.minivan))
+              }
+            >
               {pending ? (
                 <>
                   <Loader2Icon
