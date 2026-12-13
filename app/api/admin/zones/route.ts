@@ -11,8 +11,8 @@ const VEHICLE_TYPES: VehicleType[] = [...VEHICLE_TYPE_VALUES]
 
 const createZoneSchema = z.object({
   name: z.string().trim().min(1).max(200),
-  sedanPrice: z.coerce.number().positive(),
-  minivanPrice: z.coerce.number().positive(),
+  sedanPrice: z.coerce.number().finite().positive().max(999999),
+  minivanPrice: z.coerce.number().finite().positive().max(999999),
 })
 
 export async function GET(request: Request) {
