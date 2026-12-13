@@ -1838,6 +1838,13 @@ function EditBookingSection({
   const pickupMatch = findLocationOption(form.pickupAddress)
   const dropoffMatch = findLocationOption(form.dropoffAddress)
 
+  const pickupIsAirport =
+    pickupMatch?.kind === "airport" ||
+    /\bairport\b|\btia\b/i.test(form.pickupAddress)
+  const dropoffIsAirport =
+    dropoffMatch?.kind === "airport" ||
+    /\bairport\b|\btia\b/i.test(form.dropoffAddress)
+
   const inferredRoute = React.useMemo<{
     direction: Direction
     zoneId: string
@@ -1864,6 +1871,16 @@ function EditBookingSection({
     }
     return null
   }, [pickupMatch, dropoffMatch])
+
+  const effectiveDirection: Direction = inferredRoute
+    ? inferredRoute.direction
+    : pickupIsAirport && !dropoffIsAirport
+      ? "airport_to_dest"
+      : !pickupIsAirport && dropoffIsAirport
+        ? "dest_to_airport"
+        : !pickupIsAirport && !dropoffIsAirport
+          ? "zone_to_zone"
+          : booking.direction
 
   const quoteUrl = React.useMemo(() => {
     if (!open || !pricingDirty || !inferredRoute) return null
@@ -1943,9 +1960,10 @@ function EditBookingSection({
         {
           pickupAddress: form.pickupAddress,
           dropoffAddress: form.dropoffAddress,
-          ...(inferredRoute ? { direction: inferredRoute.direction } : {}),
+          direction: effectiveDirection,
           pickupDateTime: new Date(form.pickupDateTime).toISOString(),
-          flightNumber: form.flightNumber,
+          flightNumber:
+            effectiveDirection === "zone_to_zone" ? "" : form.flightNumber,
           passengerCount: Number(form.passengerCount),
           luggageCount: Number(form.luggageCount),
           vehicleType: form.vehicleType,
@@ -2083,16 +2101,18 @@ function EditBookingSection({
                   setForm((f) => ({ ...f, pickupDateTime }))
                 }}
               />
-              <div className="flex flex-col gap-1.5">
-                <Label className="text-xs text-muted-foreground">Flight</Label>
-                <Input
-                  className="h-11 text-base md:h-9 md:text-sm"
-                  value={form.flightNumber}
-                  onChange={(e) =>
-                    setForm((f) => ({ ...f, flightNumber: e.target.value }))
-                  }
-                />
-              </div>
+              {effectiveDirection !== "zone_to_zone" ? (
+                <div className="flex flex-col gap-1.5">
+                  <Label className="text-xs text-muted-foreground">Flight</Label>
+                  <Input
+                    className="h-11 text-base md:h-9 md:text-sm"
+                    value={form.flightNumber}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, flightNumber: e.target.value }))
+                    }
+                  />
+                </div>
+              ) : null}
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 <div className="flex flex-col gap-1.5">
                   <Label className="text-xs text-muted-foreground">

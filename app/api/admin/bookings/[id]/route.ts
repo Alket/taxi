@@ -111,6 +111,9 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const { sendCustomerEmail, ...updateFields } = parsed.data
   const data: Record<string, unknown> = { ...updateFields }
+  if ((updateFields.direction ?? existing.direction) === "zone_to_zone") {
+    data.flightNumber = ""
+  }
 
   if (parsed.data.pickupDateTime) {
     const pickupDateTime = new Date(parsed.data.pickupDateTime)
