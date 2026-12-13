@@ -217,6 +217,24 @@ export interface InterZoneFare {
   active: boolean
 }
 
+export interface DashboardTomorrowBooking {
+  id: string
+  referenceCode: string
+  direction: Direction
+  pickupAddress: string
+  dropoffAddress: string
+  pickupDateTime: string
+  flightNumber: string
+  vehicleType: VehicleType
+  status: BookingStatus
+  customer: {
+    name: string
+  }
+  driver: {
+    name: string
+  } | null
+}
+
 export interface DashboardSummary {
   bookingsToday: number
   bookingsThisWeek: number
@@ -229,6 +247,9 @@ export interface DashboardSummary {
   profitThisMonthTripCount: number
   currency: string
   upcomingUrgent: Booking[]
+  /** Active pickups scheduled for tomorrow (excludes cancelled / abandoned). */
+  tomorrowBookingsCount: number
+  tomorrowBookings: DashboardTomorrowBooking[]
   /** Completed trips with driver cost set but profit not marked collected. */
   uncollectedProfitCount: number
   uncollectedProfitTotal: number

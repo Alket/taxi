@@ -23,6 +23,8 @@ export async function GET(request: Request) {
   const now = new Date()
   const todayStart = startOfDay(now)
   const todayEnd = addDays(todayStart, 1)
+  const tomorrowStart = todayEnd
+  const tomorrowEnd = addDays(tomorrowStart, 1)
   const weekStart = startOfWeek(now)
   const weekEnd = addDays(weekStart, 7)
   const monthStart = startOfMonth(now)
@@ -65,6 +67,8 @@ export async function GET(request: Request) {
     revenueBookings,
     profitThisMonthRows,
     upcomingUrgent,
+    tomorrowBookingsCount,
+    tomorrowBookings,
     uncollectedProfitCount,
     uncollectedProfitRows,
     uncollectedProfitAmounts,
@@ -104,6 +108,33 @@ export async function GET(request: Request) {
       },
       include: bookingListInclude,
       orderBy: { pickupDateTime: "asc" },
+    }),
+    prisma.booking.count({
+      where: {
+        pickupDateTime: { gte: tomorrowStart, lt: tomorrowEnd },
+        ...activePickupWhere,
+      },
+    }),
+    prisma.booking.findMany({
+      where: {
+        pickupDateTime: { gte: tomorrowStart, lt: tomorrowEnd },
+        ...activePickupWhere,
+      },
+      select: {
+        id: true,
+        referenceCode: true,
+        direction: true,
+        pickupAddress: true,
+        dropoffAddress: true,
+        pickupDateTime: true,
+        flightNumber: true,
+        vehicleType: true,
+        status: true,
+        customer: { select: { name: true } },
+        driver: { select: { name: true } },
+      },
+      orderBy: { pickupDateTime: "asc" },
+      take: 50,
     }),
     prisma.booking.count({ where: uncollectedProfitWhere }),
     prisma.booking.findMany({
@@ -146,10 +177,26 @@ export async function GET(request: Request) {
     profitThisMonthTripCount: profitThisMonthRows.length,
     currency,
     upcomingUrgent: upcomingUrgent.map(serializeBookingListItem),
+    tomorrowBookingsCount,
+    tomorrowBookings: tomorrowBookings.map((b) => ({
+      id: b.id,
+      referenceCode: b.referenceCode,
+      direction: b.direction,
+      pickupAddress: b.pickupAddress,
+      dropoffAddress: b.dropoffAddress,
+      pickupDateTime: b.pickupDateTime.toISOString(),
+      flightNumber: b.flightNumber,
+      vehicleType: b.vehicleType,
+      status: b.status,
+      customer: { name: b.customer.name },
+      driver: b.driver ? { name: b.driver.name } : null,
+    })),
     uncollectedProfitCount,
     uncollectedProfitTotal: Number(uncollectedProfitTotal.toFixed(2)),
     uncollectedProfit: uncollectedProfitRows.map(serializeBookingListItem),
   }
 
-  return NextResponse.json(summary)
+  return NextResponse.json(summary, {
+    headers: { "Cache-Control": "private, no-store" },
+  })
 }
