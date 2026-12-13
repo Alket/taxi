@@ -14,7 +14,7 @@ const createSchema = z
     zoneBId: z.string().min(1),
     vehicleType: vehicleTypeSchema,
     baseFare: positiveMoney,
-    minFare: positiveMoney,
+    minFare: positiveMoney.optional(),
     active: z.boolean().optional(),
   })
   .superRefine((data, ctx) => {
@@ -92,8 +92,8 @@ export async function POST(request: Request) {
     )
   }
 
-  const { zoneAId: rawA, zoneBId: rawB, vehicleType, baseFare, minFare } =
-    parsed.data
+  const { zoneAId: rawA, zoneBId: rawB, vehicleType, baseFare } = parsed.data
+  const minFare = parsed.data.minFare ?? baseFare
   const { zoneAId, zoneBId } = canonicalZonePair(rawA, rawB)
 
   const [zoneA, zoneB] = await Promise.all([
@@ -170,7 +170,13 @@ export async function PATCH(request: Request) {
     )
   }
 
-  const { id, ...data } = parsed.data
+  const { id, ...rawData } = parsed.data
+  const data = {
+    ...rawData,
+    ...(rawData.baseFare !== undefined && rawData.minFare === undefined
+      ? { minFare: rawData.baseFare }
+      : {}),
+  }
   const existing = await prisma.interZoneFare.findUnique({ where: { id } })
   if (!existing) {
     return NextResponse.json({ error: "Fare not found." }, { status: 404 })

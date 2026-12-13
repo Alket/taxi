@@ -365,9 +365,7 @@ export function PricingView() {
                     <TableRow className="bg-muted/40 hover:bg-muted/40">
                       <TableHead className="pl-4">Zone</TableHead>
                       <TableHead>Vehicle</TableHead>
-                      <TableHead className="text-right">Base fare</TableHead>
-                      <TableHead className="text-right">Per km</TableHead>
-                      <TableHead className="text-right">Min fare</TableHead>
+                      <TableHead className="text-right">Price</TableHead>
                       {isAdmin ? (
                         <TableHead className="w-28 pr-4 text-right">
                           Actions
@@ -379,7 +377,7 @@ export function PricingView() {
                     {rulesLoading ? (
                       Array.from({ length: 4 }).map((_, i) => (
                         <TableRow key={i}>
-                          <TableCell colSpan={isAdmin ? 6 : 5} className="pl-4">
+                          <TableCell colSpan={isAdmin ? 4 : 3} className="pl-4">
                             <Skeleton className="h-8 w-full" />
                           </TableCell>
                         </TableRow>
@@ -396,7 +394,7 @@ export function PricingView() {
                       ))
                     ) : (
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={isAdmin ? 6 : 5}>
+                        <TableCell colSpan={isAdmin ? 4 : 3}>
                           <Empty className="py-10">
                             <EmptyTitle>
                               {hasActiveRuleFilters
@@ -866,25 +864,20 @@ function RuleMobileCard({
   const [pending, setPending] = React.useState(false)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [deletePending, setDeletePending] = React.useState(false)
-  const [baseFare, setBaseFare] = React.useState(String(rule.baseFare))
-  const [perKmRate, setPerKmRate] = React.useState(String(rule.perKmRate))
-  const [minFare, setMinFare] = React.useState(String(rule.minFare))
+  const effectivePrice = Math.max(rule.baseFare, rule.minFare)
+  const [priceInput, setPriceInput] = React.useState(String(effectivePrice))
 
   function startEdit() {
-    setBaseFare(String(rule.baseFare))
-    setPerKmRate(String(rule.perKmRate))
-    setMinFare(String(rule.minFare))
+    setPriceInput(String(effectivePrice))
     setEditing(true)
   }
 
   async function save(e?: React.FormEvent) {
     e?.preventDefault()
-    const base = Number(baseFare)
-    const perKm = Number(perKmRate)
-    const min = Number(minFare)
+    const price = Number(priceInput)
 
-    if (!(base > 0) || !(perKm > 0) || !(min > 0)) {
-      toast.error("Base fare, per km, and min fare must be positive numbers.")
+    if (!(price > 0)) {
+      toast.error("Price must be a positive number.")
       return
     }
 
@@ -892,9 +885,8 @@ function RuleMobileCard({
     try {
       const res = await apiPatch<RuleSyncResponse>("/api/admin/pricing-rules", {
         id: rule.id,
-        baseFare: base,
-        perKmRate: perKm,
-        minFare: min,
+        baseFare: price,
+        minFare: price,
       })
       toast.success(formatRuleSavedToast("Pricing rule updated.", res))
       setEditing(false)
@@ -936,36 +928,14 @@ function RuleMobileCard({
 
       {editing ? (
         <form onSubmit={(e) => void save(e)} className="flex flex-col gap-3">
-          <div className="grid grid-cols-3 gap-2">
-            <div className="flex flex-col gap-1">
-              <Label className="text-[11px] text-muted-foreground">Base</Label>
-              <MoneyInput
-                value={baseFare}
-                onChange={(e) => setBaseFare(e.target.value)}
-                disabled={pending}
-                className="h-10"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label className="text-[11px] text-muted-foreground">
-                Per km
-              </Label>
-              <MoneyInput
-                value={perKmRate}
-                onChange={(e) => setPerKmRate(e.target.value)}
-                disabled={pending}
-                className="h-10"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label className="text-[11px] text-muted-foreground">Min</Label>
-              <MoneyInput
-                value={minFare}
-                onChange={(e) => setMinFare(e.target.value)}
-                disabled={pending}
-                className="h-10"
-              />
-            </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-[11px] text-muted-foreground">Price</Label>
+            <MoneyInput
+              value={priceInput}
+              onChange={(e) => setPriceInput(e.target.value)}
+              disabled={pending}
+              className="h-10"
+            />
           </div>
           <div className="flex gap-2">
             <Button
@@ -998,25 +968,11 @@ function RuleMobileCard({
         </form>
       ) : (
         <>
-          <div className="grid grid-cols-3 gap-2 text-center text-sm">
-            <div className="rounded-lg bg-muted/50 px-2 py-2">
-              <p className="text-[11px] text-muted-foreground">Base</p>
-              <p className="font-semibold tabular-nums">
-                {formatMoney(rule.baseFare, rule.currency)}
-              </p>
-            </div>
-            <div className="rounded-lg bg-muted/50 px-2 py-2">
-              <p className="text-[11px] text-muted-foreground">Per km</p>
-              <p className="font-semibold tabular-nums">
-                {formatMoney(rule.perKmRate, rule.currency)}
-              </p>
-            </div>
-            <div className="rounded-lg bg-muted/50 px-2 py-2">
-              <p className="text-[11px] text-muted-foreground">Min</p>
-              <p className="font-semibold tabular-nums">
-                {formatMoney(rule.minFare, rule.currency)}
-              </p>
-            </div>
+          <div className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-sm">
+            <span className="text-xs text-muted-foreground">Price</span>
+            <span className="font-semibold tabular-nums">
+              {formatMoney(effectivePrice, rule.currency)}
+            </span>
           </div>
 
           {canManage || canDelete ? (
@@ -1028,7 +984,7 @@ function RuleMobileCard({
                   onClick={startEdit}
                 >
                   <PencilIcon data-icon="inline-start" />
-                  Edit fares
+                  Edit price
                 </Button>
               ) : null}
               {canDelete ? (
@@ -1121,14 +1077,11 @@ function RuleRow({
   const [pending, setPending] = React.useState(false)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [deletePending, setDeletePending] = React.useState(false)
-  const [baseFare, setBaseFare] = React.useState(String(rule.baseFare))
-  const [perKmRate, setPerKmRate] = React.useState(String(rule.perKmRate))
-  const [minFare, setMinFare] = React.useState(String(rule.minFare))
+  const effectivePrice = Math.max(rule.baseFare, rule.minFare)
+  const [priceInput, setPriceInput] = React.useState(String(effectivePrice))
 
   function startEdit() {
-    setBaseFare(String(rule.baseFare))
-    setPerKmRate(String(rule.perKmRate))
-    setMinFare(String(rule.minFare))
+    setPriceInput(String(effectivePrice))
     setEditing(true)
   }
 
@@ -1143,12 +1096,10 @@ function RuleRow({
   }
 
   async function save() {
-    const base = Number(baseFare)
-    const perKm = Number(perKmRate)
-    const min = Number(minFare)
+    const price = Number(priceInput)
 
-    if (!(base > 0) || !(perKm > 0) || !(min > 0)) {
-      toast.error("Base fare, per km, and min fare must be positive numbers.")
+    if (!(price > 0)) {
+      toast.error("Price must be a positive number.")
       return
     }
 
@@ -1156,9 +1107,8 @@ function RuleRow({
     try {
       const res = await apiPatch<RuleSyncResponse>("/api/admin/pricing-rules", {
         id: rule.id,
-        baseFare: base,
-        perKmRate: perKm,
-        minFare: min,
+        baseFare: price,
+        minFare: price,
       })
       toast.success(formatRuleSavedToast("Pricing rule updated.", res))
       setEditing(false)
@@ -1195,33 +1145,13 @@ function RuleRow({
         </TableCell>
         <TableCell className="text-right">
           <MoneyInput
-            value={baseFare}
-            onChange={(e) => setBaseFare(e.target.value)}
+            value={priceInput}
+            onChange={(e) => setPriceInput(e.target.value)}
             onKeyDown={handleKeyDown}
             disabled={pending}
             autoFocus
-            aria-label="Base fare"
-            className="ml-auto h-8 w-24 text-right"
-          />
-        </TableCell>
-        <TableCell className="text-right">
-          <MoneyInput
-            value={perKmRate}
-            onChange={(e) => setPerKmRate(e.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={pending}
-            aria-label="Per km rate"
-            className="ml-auto h-8 w-24 text-right"
-          />
-        </TableCell>
-        <TableCell className="text-right">
-          <MoneyInput
-            value={minFare}
-            onChange={(e) => setMinFare(e.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={pending}
-            aria-label="Minimum fare"
-            className="ml-auto h-8 w-24 text-right"
+            aria-label="Price"
+            className="ml-auto h-8 w-28 text-right"
           />
         </TableCell>
         <TableCell className="pr-4">
@@ -1263,13 +1193,7 @@ function RuleRow({
           </Badge>
         </TableCell>
         <TableCell className="text-right font-medium tabular-nums">
-          {formatMoney(rule.baseFare, rule.currency)}
-        </TableCell>
-        <TableCell className="text-right text-muted-foreground tabular-nums">
-          {formatMoney(rule.perKmRate, rule.currency)}
-        </TableCell>
-        <TableCell className="text-right font-medium tabular-nums">
-          {formatMoney(rule.minFare, rule.currency)}
+          {formatMoney(effectivePrice, rule.currency)}
         </TableCell>
         {canManage || canDelete ? (
           <TableCell className="pr-4 text-right">
@@ -1336,9 +1260,7 @@ function AddRuleDialog({
   const [open, setOpen] = React.useState(false)
   const [zoneId, setZoneId] = React.useState(defaultZoneId)
   const [vehicleType, setVehicleType] = React.useState<VehicleType>("sedan")
-  const [baseFare, setBaseFare] = React.useState("")
-  const [perKmRate, setPerKmRate] = React.useState("")
-  const [minFare, setMinFare] = React.useState("")
+  const [priceInput, setPriceInput] = React.useState("")
   const [pending, setPending] = React.useState(false)
 
   const zoneItems = React.useMemo(() => {
@@ -1350,9 +1272,7 @@ function AddRuleDialog({
   function reset() {
     setZoneId(defaultZoneId)
     setVehicleType("sedan")
-    setBaseFare("")
-    setPerKmRate("")
-    setMinFare("")
+    setPriceInput("")
   }
 
   async function submit(e?: React.FormEvent) {
@@ -1361,11 +1281,9 @@ function AddRuleDialog({
       toast.error("Please select a zone.")
       return
     }
-    const base = Number(baseFare)
-    const perKm = Number(perKmRate)
-    const min = Number(minFare)
-    if (!(base > 0) || !(perKm > 0) || !(min > 0)) {
-      toast.error("Base fare, per km, and min fare must be positive numbers.")
+    const price = Number(priceInput)
+    if (!(price > 0)) {
+      toast.error("Price must be a positive number.")
       return
     }
     setPending(true)
@@ -1373,9 +1291,8 @@ function AddRuleDialog({
       const res = await apiPost<RuleSyncResponse>("/api/admin/pricing-rules", {
         zoneId,
         vehicleType,
-        baseFare: base,
-        perKmRate: perKm,
-        minFare: min,
+        baseFare: price,
+        minFare: price,
       })
       toast.success(formatRuleSavedToast("Pricing rule added.", res))
       setOpen(false)
@@ -1459,52 +1376,20 @@ function AddRuleDialog({
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <Label
-                  htmlFor="add-rule-base"
-                  className="text-xs text-muted-foreground"
-                >
-                  Base fare
-                </Label>
-                <MoneyInput
-                  id="add-rule-base"
-                  value={baseFare}
-                  onChange={(e) => setBaseFare(e.target.value)}
-                  placeholder="25"
-                  disabled={pending}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label
-                  htmlFor="add-rule-km"
-                  className="text-xs text-muted-foreground"
-                >
-                  Per km
-                </Label>
-                <MoneyInput
-                  id="add-rule-km"
-                  value={perKmRate}
-                  onChange={(e) => setPerKmRate(e.target.value)}
-                  placeholder="1.80"
-                  disabled={pending}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label
-                  htmlFor="add-rule-min"
-                  className="text-xs text-muted-foreground"
-                >
-                  Min fare
-                </Label>
-                <MoneyInput
-                  id="add-rule-min"
-                  value={minFare}
-                  onChange={(e) => setMinFare(e.target.value)}
-                  placeholder="40"
-                  disabled={pending}
-                />
-              </div>
+            <div className="flex flex-col gap-1.5">
+              <Label
+                htmlFor="add-rule-price"
+                className="text-xs text-muted-foreground"
+              >
+                Price
+              </Label>
+              <MoneyInput
+                id="add-rule-price"
+                value={priceInput}
+                onChange={(e) => setPriceInput(e.target.value)}
+                placeholder="40"
+                disabled={pending}
+              />
             </div>
           </div>
           <DialogFooter>
@@ -1657,8 +1542,7 @@ function CityCorridorsPanel({
               <TableRow className="bg-muted/40 hover:bg-muted/40">
                 <TableHead className="pl-4">Route</TableHead>
                 <TableHead>Vehicle</TableHead>
-                <TableHead className="text-right">Base fare</TableHead>
-                <TableHead className="text-right">Min fare</TableHead>
+                <TableHead className="text-right">Price</TableHead>
                 <TableHead>Status</TableHead>
                 {canManage ? (
                   <TableHead className="w-36 pr-4 text-right">
@@ -1671,7 +1555,7 @@ function CityCorridorsPanel({
               {isLoading ? (
                 Array.from({ length: 3 }).map((_, i) => (
                   <TableRow key={i}>
-                    <TableCell colSpan={canManage ? 6 : 5} className="pl-4">
+                    <TableCell colSpan={canManage ? 5 : 4} className="pl-4">
                       <Skeleton className="h-8 w-full" />
                     </TableCell>
                   </TableRow>
@@ -1688,7 +1572,7 @@ function CityCorridorsPanel({
                 ))
               ) : (
                 <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={canManage ? 6 : 5}>
+                  <TableCell colSpan={canManage ? 5 : 4}>
                     <Empty className="py-10">
                       <EmptyTitle>
                         {search ? "No matching corridors" : "No city corridors"}
@@ -1723,18 +1607,17 @@ function CorridorRow({
   canDelete: boolean
   onSaved: () => void
 }) {
+  const effectivePrice = Math.max(fare.baseFare, fare.minFare)
   const [editing, setEditing] = React.useState(false)
-  const [baseFare, setBaseFare] = React.useState(String(fare.baseFare))
-  const [minFare, setMinFare] = React.useState(String(fare.minFare))
+  const [priceInput, setPriceInput] = React.useState(String(effectivePrice))
   const [pending, setPending] = React.useState(false)
   const [toggling, setToggling] = React.useState(false)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [deletePending, setDeletePending] = React.useState(false)
 
   React.useEffect(() => {
-    setBaseFare(String(fare.baseFare))
-    setMinFare(String(fare.minFare))
-  }, [fare.baseFare, fare.minFare])
+    setPriceInput(String(effectivePrice))
+  }, [effectivePrice])
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Enter") {
@@ -1742,25 +1625,23 @@ function CorridorRow({
       void save()
     } else if (e.key === "Escape") {
       e.preventDefault()
-      setBaseFare(String(fare.baseFare))
-      setMinFare(String(fare.minFare))
+      setPriceInput(String(effectivePrice))
       setEditing(false)
     }
   }
 
   async function save() {
-    const base = Number(baseFare)
-    const min = Number(minFare)
-    if (!(base > 0) || !(min > 0)) {
-      toast.error("Base fare and min fare must be positive numbers.")
+    const price = Number(priceInput)
+    if (!(price > 0)) {
+      toast.error("Price must be a positive number.")
       return
     }
     setPending(true)
     try {
       await apiPatch("/api/admin/inter-zone-fares", {
         id: fare.id,
-        baseFare: base,
-        minFare: min,
+        baseFare: price,
+        minFare: price,
       })
       toast.success("Corridor fare updated.")
       setEditing(false)
@@ -1832,30 +1713,16 @@ function CorridorRow({
         <TableCell className="text-right font-medium tabular-nums">
           {editing ? (
             <MoneyInput
-              className="ml-auto h-8 w-24 text-right"
-              value={baseFare}
-              onChange={(e) => setBaseFare(e.target.value)}
+              className="ml-auto h-8 w-28 text-right"
+              value={priceInput}
+              onChange={(e) => setPriceInput(e.target.value)}
               onKeyDown={handleKeyDown}
               disabled={pending}
               autoFocus
-              aria-label="Corridor base fare"
+              aria-label="Corridor price"
             />
           ) : (
-            formatMoney(fare.baseFare, fare.currency)
-          )}
-        </TableCell>
-        <TableCell className="text-right font-medium tabular-nums">
-          {editing ? (
-            <MoneyInput
-              className="ml-auto h-8 w-24 text-right"
-              value={minFare}
-              onChange={(e) => setMinFare(e.target.value)}
-              onKeyDown={handleKeyDown}
-              disabled={pending}
-              aria-label="Corridor minimum fare"
-            />
-          ) : (
-            formatMoney(fare.minFare, fare.currency)
+            formatMoney(effectivePrice, fare.currency)
           )}
         </TableCell>
         <TableCell>
@@ -1872,8 +1739,7 @@ function CorridorRow({
                     size="icon-sm"
                     variant="ghost"
                     onClick={() => {
-                      setBaseFare(String(fare.baseFare))
-                      setMinFare(String(fare.minFare))
+                      setPriceInput(String(effectivePrice))
                       setEditing(false)
                     }}
                     disabled={pending}
@@ -1980,33 +1846,31 @@ function CorridorMobileCard({
   canDelete: boolean
   onSaved: () => void
 }) {
+  const effectivePrice = Math.max(fare.baseFare, fare.minFare)
   const [editing, setEditing] = React.useState(false)
-  const [baseFare, setBaseFare] = React.useState(String(fare.baseFare))
-  const [minFare, setMinFare] = React.useState(String(fare.minFare))
+  const [priceInput, setPriceInput] = React.useState(String(effectivePrice))
   const [pending, setPending] = React.useState(false)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [deletePending, setDeletePending] = React.useState(false)
 
   function startEdit() {
-    setBaseFare(String(fare.baseFare))
-    setMinFare(String(fare.minFare))
+    setPriceInput(String(effectivePrice))
     setEditing(true)
   }
 
   async function save(e?: React.FormEvent) {
     e?.preventDefault()
-    const base = Number(baseFare)
-    const min = Number(minFare)
-    if (!(base > 0) || !(min > 0)) {
-      toast.error("Base fare and min fare must be positive numbers.")
+    const price = Number(priceInput)
+    if (!(price > 0)) {
+      toast.error("Price must be a positive number.")
       return
     }
     setPending(true)
     try {
       await apiPatch("/api/admin/inter-zone-fares", {
         id: fare.id,
-        baseFare: base,
-        minFare: min,
+        baseFare: price,
+        minFare: price,
       })
       toast.success("Corridor fare updated.")
       setEditing(false)
@@ -2074,29 +1938,14 @@ function CorridorMobileCard({
 
       {editing ? (
         <form onSubmit={(e) => void save(e)} className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="flex flex-col gap-1">
-              <Label className="text-[11px] text-muted-foreground">
-                Base fare
-              </Label>
-              <MoneyInput
-                value={baseFare}
-                onChange={(e) => setBaseFare(e.target.value)}
-                disabled={pending}
-                className="h-10"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label className="text-[11px] text-muted-foreground">
-                Min fare
-              </Label>
-              <MoneyInput
-                value={minFare}
-                onChange={(e) => setMinFare(e.target.value)}
-                disabled={pending}
-                className="h-10"
-              />
-            </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-[11px] text-muted-foreground">Price</Label>
+            <MoneyInput
+              value={priceInput}
+              onChange={(e) => setPriceInput(e.target.value)}
+              disabled={pending}
+              className="h-10"
+            />
           </div>
           <div className="flex gap-2">
             <Button
@@ -2129,19 +1978,11 @@ function CorridorMobileCard({
         </form>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2 text-center text-sm">
-            <div className="rounded-lg bg-muted/50 px-2 py-2">
-              <p className="text-[11px] text-muted-foreground">Base fare</p>
-              <p className="font-semibold tabular-nums">
-                {formatMoney(fare.baseFare, fare.currency)}
-              </p>
-            </div>
-            <div className="rounded-lg bg-muted/50 px-2 py-2">
-              <p className="text-[11px] text-muted-foreground">Min fare</p>
-              <p className="font-semibold tabular-nums">
-                {formatMoney(fare.minFare, fare.currency)}
-              </p>
-            </div>
+          <div className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-sm">
+            <span className="text-xs text-muted-foreground">Price</span>
+            <span className="font-semibold tabular-nums">
+              {formatMoney(effectivePrice, fare.currency)}
+            </span>
           </div>
 
           {canManage ? (
@@ -2218,9 +2059,7 @@ function AddCorridorDialog({
   const [zoneAId, setZoneAId] = React.useState("")
   const [zoneBId, setZoneBId] = React.useState("")
   const [vehicleType, setVehicleType] = React.useState<VehicleType>("sedan")
-  const [baseFare, setBaseFare] = React.useState("120")
-  const [minFare, setMinFare] = React.useState("120")
-  const [minTouched, setMinTouched] = React.useState(false)
+  const [priceInput, setPriceInput] = React.useState("120")
   const [pending, setPending] = React.useState(false)
 
   const zoneItems = React.useMemo(
@@ -2232,9 +2071,7 @@ function AddCorridorDialog({
     setZoneAId("")
     setZoneBId("")
     setVehicleType("sedan")
-    setBaseFare("120")
-    setMinFare("120")
-    setMinTouched(false)
+    setPriceInput("120")
   }
 
   async function submit(e?: React.FormEvent) {
@@ -2247,10 +2084,9 @@ function AddCorridorDialog({
       toast.error("Pick two different cities.")
       return
     }
-    const base = Number(baseFare)
-    const min = Number(minFare)
-    if (!(base > 0) || !(min > 0)) {
-      toast.error("Base fare and min fare must be positive numbers.")
+    const price = Number(priceInput)
+    if (!(price > 0)) {
+      toast.error("Price must be a positive number.")
       return
     }
     setPending(true)
@@ -2259,8 +2095,8 @@ function AddCorridorDialog({
         zoneAId,
         zoneBId,
         vehicleType,
-        baseFare: base,
-        minFare: min,
+        baseFare: price,
+        minFare: price,
       })
       toast.success("City corridor added.")
       setOpen(false)
@@ -2357,42 +2193,19 @@ function AddCorridorDialog({
                 </SelectContent>
               </Select>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <Label
-                  htmlFor="add-corridor-base"
-                  className="text-xs text-muted-foreground"
-                >
-                  Base fare
-                </Label>
-                <MoneyInput
-                  id="add-corridor-base"
-                  value={baseFare}
-                  onChange={(e) => {
-                    const next = e.target.value
-                    setBaseFare(next)
-                    if (!minTouched) setMinFare(next)
-                  }}
-                  disabled={pending}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label
-                  htmlFor="add-corridor-min"
-                  className="text-xs text-muted-foreground"
-                >
-                  Min fare
-                </Label>
-                <MoneyInput
-                  id="add-corridor-min"
-                  value={minFare}
-                  onChange={(e) => {
-                    setMinTouched(true)
-                    setMinFare(e.target.value)
-                  }}
-                  disabled={pending}
-                />
-              </div>
+            <div className="flex flex-col gap-1.5">
+              <Label
+                htmlFor="add-corridor-price"
+                className="text-xs text-muted-foreground"
+              >
+                Price
+              </Label>
+              <MoneyInput
+                id="add-corridor-price"
+                value={priceInput}
+                onChange={(e) => setPriceInput(e.target.value)}
+                disabled={pending}
+              />
             </div>
           </div>
           <DialogFooter>

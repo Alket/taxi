@@ -13,8 +13,8 @@ const createRuleSchema = z.object({
   zoneId: z.string().min(1),
   vehicleType: vehicleTypeSchema,
   baseFare: positiveMoney,
-  perKmRate: positiveMoney,
-  minFare: positiveMoney,
+  perKmRate: positiveMoney.optional(),
+  minFare: positiveMoney.optional(),
 })
 
 const updateRuleSchema = z.object({
@@ -63,7 +63,13 @@ export async function POST(request: Request) {
   }
 
   const rule = await prisma.pricingRule.create({
-    data: parsed.data,
+    data: {
+      zoneId: parsed.data.zoneId,
+      vehicleType: parsed.data.vehicleType,
+      baseFare: parsed.data.baseFare,
+      perKmRate: parsed.data.perKmRate ?? 1,
+      minFare: parsed.data.minFare ?? parsed.data.baseFare,
+    },
     include: {
       zone: {
         select: { name: true },
@@ -98,7 +104,13 @@ export async function PATCH(request: Request) {
     )
   }
 
-  const { id, ...data } = parsed.data
+  const { id, ...rawData } = parsed.data
+  const data = {
+    ...rawData,
+    ...(rawData.baseFare !== undefined && rawData.minFare === undefined
+      ? { minFare: rawData.baseFare }
+      : {}),
+  }
 
   const existing = await prisma.pricingRule.findUnique({ where: { id } })
   if (!existing) {
