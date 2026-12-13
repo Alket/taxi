@@ -308,6 +308,8 @@ export function SeasonalPricingPanel({
               onChange={setZoneFilter}
               options={zoneFilterOptions}
               icon={MapPinIcon}
+              searchable
+              searchPlaceholder="Search zone…"
               className="min-w-0 flex-1 sm:w-44 sm:flex-none"
             />
           ) : null}
@@ -685,8 +687,8 @@ function AddSeasonalPriceDialog({
   })
   const [submitting, setSubmitting] = React.useState(false)
 
-  const zoneItems = React.useMemo(
-    () => Object.fromEntries(zones.map((z) => [z.id, z.name])),
+  const zoneOptions = React.useMemo(
+    () => zones.map((z) => ({ value: z.id, label: z.name })),
     [zones],
   )
 
@@ -776,7 +778,7 @@ function AddSeasonalPriceDialog({
       </Button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="overflow-visible sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Add seasonal price</DialogTitle>
             <DialogDescription>
@@ -787,27 +789,21 @@ function AddSeasonalPriceDialog({
           </DialogHeader>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="seasonal-zone">Zone</Label>
-              <Select
-                value={zoneId}
-                onValueChange={(value) => {
-                  if (value) setZoneId(value)
-                }}
-                items={zoneItems}
-              >
-                <SelectTrigger id="seasonal-zone" className="w-full">
-                  <SelectValue placeholder="Select a zone" />
-                </SelectTrigger>
-                <SelectContent>
-                  {zones.map((z) => (
-                    <SelectItem key={z.id} value={z.id}>
-                      {z.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <AdminFilterSelectField
+              label="Zone"
+              icon={MapPinIcon}
+              value={zoneId}
+              onChange={(value) => {
+                if (value) setZoneId(value)
+              }}
+              options={zoneOptions}
+              allowClear={false}
+              searchable
+              searchPlaceholder="Search zone…"
+              placeholder="Select a zone"
+              emptyMessage="No zones available."
+              disabled={submitting}
+            />
 
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="seasonal-name">Season name</Label>
