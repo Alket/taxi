@@ -5,6 +5,7 @@ import { requireStaffSession } from "@/lib/auth"
 import { prisma } from "@/lib/db"
 import { sendCustomerBookingUpdated } from "@/lib/emails/booking-events"
 import { isMailConfigured } from "@/lib/mail"
+import { takeRateLimit } from "@/lib/rate-limit"
 
 const bodySchema = z
   .object({
@@ -65,6 +66,23 @@ export async function POST(request: Request, context: RouteContext) {
     return NextResponse.json(
       { error: "SMTP email is not configured in Settings." },
       { status: 503 },
+    )
+  }
+
+  const limited = takeRateLimit(
+    `admin-resend-email:${booking.id}`,
+    5,
+    10 * 60 * 1000,
+  )
+  if (!limited.ok) {
+    return NextResponse.json(
+      {
+        error: `Too many emails sent for this booking. Try again in ${limited.retryAfterSec}s.`,
+      },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limited.retryAfterSec) },
+      },
     )
   }
 
