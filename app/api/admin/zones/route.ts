@@ -9,16 +9,10 @@ import { VEHICLE_TYPE_VALUES } from "@/lib/vehicles"
 
 const VEHICLE_TYPES: VehicleType[] = [...VEHICLE_TYPE_VALUES]
 
-/** Same relative tiers as seed — used when a zone is created without custom fares. */
-const VEHICLE_MULTIPLIERS: Record<VehicleType, number> = {
-  sedan: 1,
-  minivan: 1.55,
-}
-
 const createZoneSchema = z.object({
   name: z.string().trim().min(1).max(200),
-  /** Optional transfer price for Sedan; other vehicles scale from this. */
-  defaultMinFare: z.coerce.number().positive().optional(),
+  sedanPrice: z.coerce.number().positive(),
+  minivanPrice: z.coerce.number().positive(),
 })
 
 export async function GET(request: Request) {
@@ -46,10 +40,16 @@ export async function POST(request: Request) {
   const parsed = createZoneSchema.safeParse(body)
 
   if (!parsed.success) {
-    return NextResponse.json({ error: "Invalid zone payload." }, { status: 400 })
+    return NextResponse.json(
+      { error: "Zone name, Sedan price, and Minivan price are required." },
+      { status: 400 },
+    )
   }
 
-  const sedanFare = Number((parsed.data.defaultMinFare ?? 40).toFixed(2))
+  const pricesByVehicle: Record<VehicleType, number> = {
+    sedan: Number(parsed.data.sedanPrice.toFixed(2)),
+    minivan: Number(parsed.data.minivanPrice.toFixed(2)),
+  }
 
   try {
     const zone = await prisma.$transaction(async (tx) => {
@@ -58,13 +58,9 @@ export async function POST(request: Request) {
         select: { id: true, name: true },
       })
 
-      // Booking quotes every vehicle type — create a rule for each so the
-      // destination is immediately bookable after adding a zone.
       await tx.pricingRule.createMany({
         data: VEHICLE_TYPES.map((vehicleType) => {
-          const fare = Number(
-            (sedanFare * VEHICLE_MULTIPLIERS[vehicleType]).toFixed(2),
-          )
+          const fare = pricesByVehicle[vehicleType]
           return {
             zoneId: created.id,
             vehicleType,

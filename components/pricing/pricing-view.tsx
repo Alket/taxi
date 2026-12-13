@@ -5,10 +5,13 @@ import useSWR from "swr"
 import { toast } from "sonner"
 import {
   ArrowLeftRightIcon,
+  CalendarRangeIcon,
   CheckIcon,
+  ChevronDownIcon,
   Loader2Icon,
   MapPinIcon,
   PencilIcon,
+  PlaneIcon,
   PlusIcon,
   PowerIcon,
   SearchIcon,
@@ -47,6 +50,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Empty, EmptyDescription, EmptyTitle } from "@/components/ui/empty"
@@ -160,6 +169,37 @@ export function PricingView() {
     [zones, zoneFilter],
   )
 
+  const groupedRules = React.useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        zoneId: string
+        zoneName: string
+        currency: string
+        sedan?: PricingRule
+        minivan?: PricingRule
+      }
+    >()
+    for (const rule of filteredRules) {
+      let group = map.get(rule.zoneId)
+      if (!group) {
+        group = {
+          zoneId: rule.zoneId,
+          zoneName: rule.zoneName,
+          currency: rule.currency,
+        }
+        map.set(rule.zoneId, group)
+      }
+      group[rule.vehicleType] = rule
+    }
+    return Array.from(map.values())
+  }, [filteredRules])
+
+  const showSedanCol = vehicleFilter === "all" || vehicleFilter === "sedan"
+  const showMinivanCol = vehicleFilter === "all" || vehicleFilter === "minivan"
+  const rulesTableColSpan =
+    1 + (showSedanCol ? 1 : 0) + (showMinivanCol ? 1 : 0) + (isAdmin ? 1 : 0)
+
   const hasActiveRuleFilters =
     zoneFilter !== "all" ||
     vehicleFilter !== "all" ||
@@ -177,51 +217,96 @@ export function PricingView() {
       />
 
       <div className="flex flex-col gap-5 p-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-4 md:p-6">
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
-          <ZonesPanel
-            zones={zones}
-            loading={zonesLoading}
-            ruleCountByZone={ruleCountByZone}
-            totalRulesCount={allRules.length}
-            selectedZoneId={zoneFilter}
-            onSelectZone={setZoneFilter}
-            canManage={isAdmin}
-            canDelete={canDelete}
-            onChanged={() => {
-              void mutateZones()
-              void mutateRules()
-            }}
-          />
+        <Tabs defaultValue="airport" className="gap-4">
+          <div className="sm:border-b">
+            <TabsList
+              variant="line"
+              className="grid h-auto w-full grid-cols-3 rounded-lg bg-muted p-1 sm:inline-flex sm:w-fit sm:gap-2 sm:rounded-none sm:bg-transparent sm:p-0"
+            >
+              <TabsTrigger
+                value="airport"
+                className="gap-1.5 rounded-md px-2 py-2 text-xs touch-manipulation data-active:bg-background data-active:shadow-xs sm:rounded-none sm:px-3 sm:py-2.5 sm:text-sm sm:data-active:bg-transparent sm:data-active:shadow-none"
+              >
+                <PlaneIcon data-icon="inline-start" className="hidden sm:block" />
+                <span className="sm:hidden">Airport</span>
+                <span className="hidden sm:inline">Airport fares</span>
+                {!rulesLoading ? (
+                  <span className="rounded-full bg-muted-foreground/15 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums">
+                    {zones.length}
+                  </span>
+                ) : null}
+              </TabsTrigger>
+              <TabsTrigger
+                value="seasonal"
+                className="gap-1.5 rounded-md px-2 py-2 text-xs touch-manipulation data-active:bg-background data-active:shadow-xs sm:rounded-none sm:px-3 sm:py-2.5 sm:text-sm sm:data-active:bg-transparent sm:data-active:shadow-none"
+              >
+                <CalendarRangeIcon
+                  data-icon="inline-start"
+                  className="hidden sm:block"
+                />
+                <span className="sm:hidden">Seasonal</span>
+                <span className="hidden sm:inline">Seasonal pricing</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="corridors"
+                className="gap-1.5 rounded-md px-2 py-2 text-xs touch-manipulation data-active:bg-background data-active:shadow-xs sm:rounded-none sm:px-3 sm:py-2.5 sm:text-sm sm:data-active:bg-transparent sm:data-active:shadow-none"
+              >
+                <ArrowLeftRightIcon
+                  data-icon="inline-start"
+                  className="hidden sm:block"
+                />
+                <span className="sm:hidden">Corridors</span>
+                <span className="hidden sm:inline">City corridors</span>
+              </TabsTrigger>
+            </TabsList>
+          </div>
 
-          <Card className="min-w-0 gap-0 py-0">
-            <CardHeader className="flex-col items-stretch gap-3 border-b py-4">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <CardTitle className="text-base font-semibold">
-                      Airport ↔ city fares
-                    </CardTitle>
-                    {selectedZone ? (
-                      <Badge variant="secondary" className="font-medium">
-                        {selectedZone.name}
-                      </Badge>
+          <TabsContent value="airport" className="mt-0">
+            <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[320px_minmax(0,1fr)]">
+              <ZonesPanel
+                zones={zones}
+                loading={zonesLoading}
+                ruleCountByZone={ruleCountByZone}
+                totalRulesCount={allRules.length}
+                selectedZoneId={zoneFilter}
+                onSelectZone={setZoneFilter}
+                canManage={isAdmin}
+                canDelete={canDelete}
+                onChanged={() => {
+                  void mutateZones()
+                  void mutateRules()
+                }}
+              />
+
+              <Card className="min-w-0 gap-0 py-0">
+                <CardHeader className="flex-col items-stretch gap-3 border-b py-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <CardTitle className="text-base font-semibold">
+                          Airport ↔ city fares
+                        </CardTitle>
+                        {selectedZone ? (
+                          <Badge variant="secondary" className="font-medium">
+                            {selectedZone.name}
+                          </Badge>
+                        ) : null}
+                      </div>
+                      <CardDescription className="mt-0.5 text-xs">
+                        Flat fare per zone and vehicle (TIA corridor). Press
+                        Enter to save inline edits.
+                      </CardDescription>
+                    </div>
+
+                    {isAdmin ? (
+                      <AddRuleDialog
+                        zones={zones}
+                        existingRules={allRules}
+                        defaultZoneId={zoneFilter !== "all" ? zoneFilter : ""}
+                        onCreated={() => void mutateRules()}
+                      />
                     ) : null}
                   </div>
-                  <CardDescription className="mt-0.5 text-xs">
-                    Base fare, per-km rate, and minimum fare per zone (TIA
-                    corridor). Press Enter to save inline edits.
-                  </CardDescription>
-                </div>
-
-                {isAdmin ? (
-                  <AddRuleDialog
-                    zones={zones}
-                    existingRules={allRules}
-                    defaultZoneId={zoneFilter !== "all" ? zoneFilter : ""}
-                    onCreated={() => void mutateRules()}
-                  />
-                ) : null}
-              </div>
 
               {/* Filter toolbar */}
               <div className="flex flex-col gap-2.5 pt-1 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
@@ -290,6 +375,8 @@ export function PricingView() {
                       onChange={setZoneFilter}
                       options={zoneFilterOptions}
                       icon={MapPinIcon}
+                      searchable
+                      searchPlaceholder="Search zone…"
                       className="w-full sm:w-48"
                     />
                   </div>
@@ -331,11 +418,13 @@ export function PricingView() {
                       <Skeleton key={i} className="h-24 w-full rounded-lg" />
                     ))}
                   </div>
-                ) : filteredRules.length > 0 ? (
-                  filteredRules.map((rule) => (
-                    <RuleMobileCard
-                      key={rule.id}
-                      rule={rule}
+                ) : groupedRules.length > 0 ? (
+                  groupedRules.map((group) => (
+                    <ZoneFareCard
+                      key={group.zoneId}
+                      group={group}
+                      showSedan={showSedanCol}
+                      showMinivan={showMinivanCol}
                       canManage={isAdmin}
                       canDelete={canDelete}
                       onSaved={() => void mutateRules()}
@@ -365,8 +454,12 @@ export function PricingView() {
                   <TableHeader>
                     <TableRow className="bg-muted/40 hover:bg-muted/40">
                       <TableHead className="pl-4">Zone</TableHead>
-                      <TableHead>Vehicle</TableHead>
-                      <TableHead className="text-right">Price</TableHead>
+                      {showSedanCol ? (
+                        <TableHead className="text-right">Sedan</TableHead>
+                      ) : null}
+                      {showMinivanCol ? (
+                        <TableHead className="text-right">Minivan</TableHead>
+                      ) : null}
                       {isAdmin ? (
                         <TableHead className="w-28 pr-4 text-right">
                           Actions
@@ -378,16 +471,21 @@ export function PricingView() {
                     {rulesLoading ? (
                       Array.from({ length: 4 }).map((_, i) => (
                         <TableRow key={i}>
-                          <TableCell colSpan={isAdmin ? 4 : 3} className="pl-4">
+                          <TableCell
+                            colSpan={rulesTableColSpan}
+                            className="pl-4"
+                          >
                             <Skeleton className="h-8 w-full" />
                           </TableCell>
                         </TableRow>
                       ))
-                    ) : filteredRules.length > 0 ? (
-                      filteredRules.map((rule) => (
-                        <RuleRow
-                          key={rule.id}
-                          rule={rule}
+                    ) : groupedRules.length > 0 ? (
+                      groupedRules.map((group) => (
+                        <ZoneFareRow
+                          key={group.zoneId}
+                          group={group}
+                          showSedan={showSedanCol}
+                          showMinivan={showMinivanCol}
                           canManage={isAdmin}
                           canDelete={canDelete}
                           onSaved={() => void mutateRules()}
@@ -395,7 +493,7 @@ export function PricingView() {
                       ))
                     ) : (
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={isAdmin ? 4 : 3}>
+                        <TableCell colSpan={rulesTableColSpan}>
                           <Empty className="py-10">
                             <EmptyTitle>
                               {hasActiveRuleFilters
@@ -419,20 +517,26 @@ export function PricingView() {
             </CardContent>
           </Card>
         </div>
+          </TabsContent>
 
-        <SeasonalPricingPanel
-          zones={zones}
-          baseRules={allRules}
-          selectedZoneId={zoneFilter}
-          canManage={isAdmin}
-          canDelete={canDelete}
-        />
+          <TabsContent value="seasonal" className="mt-0">
+            <SeasonalPricingPanel
+              zones={zones}
+              baseRules={allRules}
+              selectedZoneId={zoneFilter}
+              canManage={isAdmin}
+              canDelete={canDelete}
+            />
+          </TabsContent>
 
-        <CityCorridorsPanel
-          zones={zones}
-          canManage={isAdmin}
-          canDelete={canDelete}
-        />
+          <TabsContent value="corridors" className="mt-0">
+            <CityCorridorsPanel
+              zones={zones}
+              canManage={isAdmin}
+              canDelete={canDelete}
+            />
+          </TabsContent>
+        </Tabs>
       </div>
     </>
   )
@@ -460,7 +564,11 @@ function ZonesPanel({
   onChanged: () => void
 }) {
   const [search, setSearch] = React.useState("")
+  const [mobileExpanded, setMobileExpanded] = React.useState(false)
+  const [addOpen, setAddOpen] = React.useState(false)
   const [name, setName] = React.useState("")
+  const [sedanPrice, setSedanPrice] = React.useState("")
+  const [minivanPrice, setMinivanPrice] = React.useState("")
   const [pending, setPending] = React.useState(false)
   const [editing, setEditing] = React.useState<Zone | null>(null)
   const [editName, setEditName] = React.useState("")
@@ -474,21 +582,35 @@ function ZonesPanel({
     return zones.filter((z) => z.name.toLowerCase().includes(q))
   }, [zones, search])
 
+  function resetAddForm() {
+    setName("")
+    setSedanPrice("")
+    setMinivanPrice("")
+  }
+
   async function addZone(e?: React.FormEvent) {
     e?.preventDefault()
-    if (!name.trim()) {
+    const trimmedName = name.trim()
+    if (!trimmedName) {
       toast.error("Zone name is required.")
+      return
+    }
+    const sedan = Number(sedanPrice)
+    const minivan = Number(minivanPrice)
+    if (!(sedan > 0) || !(minivan > 0)) {
+      toast.error("Both Sedan and Minivan prices must be positive numbers.")
       return
     }
     setPending(true)
     try {
       await apiPost("/api/admin/zones", {
-        name: name.trim(),
+        name: trimmedName,
+        sedanPrice: sedan,
+        minivanPrice: minivan,
       })
-      toast.success(
-        `Zone "${name.trim()}" added with default vehicle fares. Adjust them on the right.`,
-      )
-      setName("")
+      toast.success(`Zone "${trimmedName}" added with Sedan & Minivan fares.`)
+      setAddOpen(false)
+      resetAddForm()
       onChanged()
     } catch (err) {
       toast.error((err as Error).message)
@@ -541,29 +663,68 @@ function ZonesPanel({
     }
   }
 
+  const missingZonesCount = React.useMemo(
+    () => zones.filter((z) => (ruleCountByZone.get(z.id) ?? 0) < 2).length,
+    [zones, ruleCountByZone],
+  )
+
   return (
     <Card className="h-fit gap-0 py-0 lg:sticky lg:top-6">
-      <CardHeader className="gap-3 border-b py-4">
+      <CardHeader
+        className={cn(
+          "gap-3 py-3.5 lg:border-b lg:py-4",
+          mobileExpanded && "border-b",
+        )}
+      >
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <CardTitle className="text-base font-semibold">
-              Service zones
-            </CardTitle>
-            <CardDescription className="text-xs">
-              {loading
-                ? "Loading zones…"
-                : `${zones.length} ${zones.length === 1 ? "zone" : "zones"} defined`}
-            </CardDescription>
+          <button
+            type="button"
+            onClick={() => setMobileExpanded((prev) => !prev)}
+            aria-expanded={mobileExpanded}
+            className="flex min-w-0 flex-1 items-center gap-2 text-left touch-manipulation lg:pointer-events-none"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5">
+                <CardTitle className="text-base font-semibold">
+                  Service zones
+                </CardTitle>
+                <ChevronDownIcon
+                  aria-hidden
+                  className={cn(
+                    "size-4 shrink-0 text-muted-foreground transition-transform lg:hidden",
+                    mobileExpanded && "rotate-180",
+                  )}
+                />
+              </div>
+              <CardDescription className="text-xs">
+                {loading
+                  ? "Loading zones…"
+                  : `${zones.length} ${zones.length === 1 ? "zone" : "zones"} defined${missingZonesCount > 0 ? ` · ${missingZonesCount} missing fares` : ""}`}
+              </CardDescription>
+            </div>
+          </button>
+          <div className="flex items-center gap-2">
+            {!loading ? (
+              <Badge variant="outline" className="tabular-nums">
+                {zones.length}
+              </Badge>
+            ) : null}
+            {canManage ? (
+              <Button
+                type="button"
+                size="sm"
+                className="h-9 shrink-0 touch-manipulation lg:h-8"
+                onClick={() => setAddOpen(true)}
+              >
+                <PlusIcon data-icon="inline-start" />
+                Add zone
+              </Button>
+            ) : null}
           </div>
-          {!loading ? (
-            <Badge variant="outline" className="tabular-nums">
-              {zones.length}
-            </Badge>
-          ) : null}
         </div>
 
         {zones.length > 5 ? (
-          <div className="relative">
+          <div className={cn("relative", !mobileExpanded && "hidden lg:block")}>
             <SearchIcon
               aria-hidden
               className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -589,7 +750,9 @@ function ZonesPanel({
         ) : null}
       </CardHeader>
 
-      <CardContent className="p-0">
+      <CardContent
+        className={cn("p-0", !mobileExpanded && "hidden lg:block")}
+      >
         {loading ? (
           <div className="flex flex-col gap-2 p-3">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -680,10 +843,19 @@ function ZonesPanel({
                       {z.name}
                     </span>
                     <span
-                      className="text-xs text-muted-foreground tabular-nums"
-                      title={`${count} pricing ${count === 1 ? "rule" : "rules"}`}
+                      className={cn(
+                        "rounded-full px-1.5 py-0.5 text-[11px] font-medium tabular-nums",
+                        count < 2
+                          ? "bg-amber-500/15 text-amber-800 dark:text-amber-200"
+                          : "text-muted-foreground",
+                      )}
+                      title={
+                        count < 2
+                          ? `Missing vehicle fare (${count}/2 set)`
+                          : `${count}/2 vehicle fares set`
+                      }
                     >
-                      {count}
+                      {count}/2
                     </span>
                   </button>
 
@@ -729,45 +901,101 @@ function ZonesPanel({
         )}
       </CardContent>
 
-      {canManage ? (
-        <form
-          onSubmit={(e) => void addZone(e)}
-          className="flex flex-col gap-2.5 border-t bg-muted/30 p-4"
-        >
-          <Label
-            htmlFor="new-zone-name"
-            className="text-xs font-medium text-muted-foreground"
-          >
-            Add new zone
-          </Label>
-          <div className="flex gap-2">
-            <Input
-              id="new-zone-name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Himarë"
-              disabled={pending}
-              className="h-9 flex-1 bg-background"
-            />
-            <Button
-              type="submit"
-              disabled={pending || !name.trim()}
-              size="sm"
-              className="h-9 shrink-0"
-            >
-              {pending ? (
-                <Loader2Icon
-                  className="size-4 animate-spin"
-                  data-icon="inline-start"
+      <Dialog
+        open={addOpen}
+        onOpenChange={(o) => {
+          setAddOpen(o)
+          if (!o) resetAddForm()
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <form onSubmit={(e) => void addZone(e)}>
+            <DialogHeader>
+              <DialogTitle>Add service zone</DialogTitle>
+              <DialogDescription>
+                Enter the zone name and Tirana Airport (TIA) fares for both
+                Sedan and Minivan.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="my-4 flex flex-col gap-4">
+              <div className="flex flex-col gap-1.5">
+                <Label
+                  htmlFor="new-zone-name"
+                  className="text-xs text-muted-foreground"
+                >
+                  Zone name
+                </Label>
+                <Input
+                  id="new-zone-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. Himarë"
+                  disabled={pending}
+                  autoFocus
                 />
-              ) : (
-                <PlusIcon data-icon="inline-start" />
-              )}
-              Add
-            </Button>
-          </div>
-        </form>
-      ) : null}
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <Label
+                    htmlFor="new-zone-sedan-price"
+                    className="text-xs text-muted-foreground"
+                  >
+                    Sedan price
+                  </Label>
+                  <MoneyInput
+                    id="new-zone-sedan-price"
+                    value={sedanPrice}
+                    onChange={(e) => setSedanPrice(e.target.value)}
+                    placeholder="e.g. 120"
+                    disabled={pending}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label
+                    htmlFor="new-zone-minivan-price"
+                    className="text-xs text-muted-foreground"
+                  >
+                    Minivan price
+                  </Label>
+                  <MoneyInput
+                    id="new-zone-minivan-price"
+                    value={minivanPrice}
+                    onChange={(e) => setMinivanPrice(e.target.value)}
+                    placeholder="e.g. 160"
+                    disabled={pending}
+                  />
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <DialogClose render={<Button type="button" variant="outline" />}>
+                Cancel
+              </DialogClose>
+              <Button
+                type="submit"
+                disabled={
+                  pending ||
+                  !name.trim() ||
+                  !(Number(sedanPrice) > 0) ||
+                  !(Number(minivanPrice) > 0)
+                }
+              >
+                {pending ? (
+                  <>
+                    <Loader2Icon
+                      className="size-4 animate-spin"
+                      data-icon="inline-start"
+                    />
+                    Adding…
+                  </>
+                ) : (
+                  "Add zone"
+                )}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={editing != null} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="sm:max-w-md">
@@ -850,13 +1078,30 @@ function ZonesPanel({
   )
 }
 
-function RuleMobileCard({
-  rule,
+type GroupedZoneRule = {
+  zoneId: string
+  zoneName: string
+  currency: string
+  sedan?: PricingRule
+  minivan?: PricingRule
+}
+
+function effectiveRulePrice(rule?: PricingRule): number | null {
+  if (!rule) return null
+  return Math.max(rule.baseFare, rule.minFare)
+}
+
+function ZoneFareCard({
+  group,
+  showSedan,
+  showMinivan,
   canManage,
   canDelete,
   onSaved,
 }: {
-  rule: PricingRule
+  group: GroupedZoneRule
+  showSedan: boolean
+  showMinivan: boolean
   canManage: boolean
   canDelete: boolean
   onSaved: () => void
@@ -865,31 +1110,93 @@ function RuleMobileCard({
   const [pending, setPending] = React.useState(false)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [deletePending, setDeletePending] = React.useState(false)
-  const effectivePrice = Math.max(rule.baseFare, rule.minFare)
-  const [priceInput, setPriceInput] = React.useState(String(effectivePrice))
+  const sedanPrice = effectiveRulePrice(group.sedan)
+  const minivanPrice = effectiveRulePrice(group.minivan)
+  const [sedanInput, setSedanInput] = React.useState(
+    sedanPrice != null ? String(sedanPrice) : "",
+  )
+  const [minivanInput, setMinivanInput] = React.useState(
+    minivanPrice != null ? String(minivanPrice) : "",
+  )
 
   function startEdit() {
-    setPriceInput(String(effectivePrice))
+    setSedanInput(sedanPrice != null ? String(sedanPrice) : "")
+    setMinivanInput(minivanPrice != null ? String(minivanPrice) : "")
     setEditing(true)
   }
 
   async function save(e?: React.FormEvent) {
     e?.preventDefault()
-    const price = Number(priceInput)
+    const ops: (() => Promise<RuleSyncResponse>)[] = []
 
-    if (!(price > 0)) {
-      toast.error("Price must be a positive number.")
+    if (showSedan && sedanInput.trim() !== "") {
+      const price = Number(sedanInput)
+      if (!(price > 0)) {
+        toast.error("Sedan price must be a positive number.")
+        return
+      }
+      if (group.sedan) {
+        if (price !== sedanPrice) {
+          ops.push(() =>
+            apiPatch<RuleSyncResponse>("/api/admin/pricing-rules", {
+              id: group.sedan!.id,
+              baseFare: price,
+              minFare: price,
+            }),
+          )
+        }
+      } else {
+        ops.push(() =>
+          apiPost<RuleSyncResponse>("/api/admin/pricing-rules", {
+            zoneId: group.zoneId,
+            vehicleType: "sedan",
+            baseFare: price,
+            minFare: price,
+          }),
+        )
+      }
+    }
+
+    if (showMinivan && minivanInput.trim() !== "") {
+      const price = Number(minivanInput)
+      if (!(price > 0)) {
+        toast.error("Minivan price must be a positive number.")
+        return
+      }
+      if (group.minivan) {
+        if (price !== minivanPrice) {
+          ops.push(() =>
+            apiPatch<RuleSyncResponse>("/api/admin/pricing-rules", {
+              id: group.minivan!.id,
+              baseFare: price,
+              minFare: price,
+            }),
+          )
+        }
+      } else {
+        ops.push(() =>
+          apiPost<RuleSyncResponse>("/api/admin/pricing-rules", {
+            zoneId: group.zoneId,
+            vehicleType: "minivan",
+            baseFare: price,
+            minFare: price,
+          }),
+        )
+      }
+    }
+
+    if (ops.length === 0) {
+      setEditing(false)
       return
     }
 
     setPending(true)
     try {
-      const res = await apiPatch<RuleSyncResponse>("/api/admin/pricing-rules", {
-        id: rule.id,
-        baseFare: price,
-        minFare: price,
-      })
-      toast.success(formatRuleSavedToast("Pricing rule updated.", res))
+      let lastRes: RuleSyncResponse | undefined
+      for (const run of ops) {
+        lastRes = await run()
+      }
+      toast.success(formatRuleSavedToast("Pricing updated.", lastRes))
       setEditing(false)
       onSaved()
     } catch (err) {
@@ -900,9 +1207,17 @@ function RuleMobileCard({
   }
 
   async function remove() {
+    const targets = [
+      showSedan ? group.sedan : undefined,
+      showMinivan ? group.minivan : undefined,
+    ].filter((r): r is PricingRule => Boolean(r))
+    if (targets.length === 0) return
+
     setDeletePending(true)
     try {
-      await apiDelete("/api/admin/pricing-rules", { id: rule.id })
+      for (const r of targets) {
+        await apiDelete("/api/admin/pricing-rules", { id: r.id })
+      }
       toast.success("Pricing rule deleted.")
       setDeleteOpen(false)
       onSaved()
@@ -921,22 +1236,83 @@ function RuleMobileCard({
       )}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="truncate font-semibold">{rule.zoneName}</p>
-        <Badge variant="secondary" className="shrink-0 font-normal">
-          {VEHICLE_LABELS[rule.vehicleType]}
-        </Badge>
+        <div className="flex min-w-0 items-center gap-2">
+          <p className="truncate font-semibold">{group.zoneName}</p>
+          {sedanPrice == null || minivanPrice == null ? (
+            <Badge
+              variant="outline"
+              className="shrink-0 border-amber-500/40 bg-amber-500/10 text-[11px] font-medium text-amber-800 dark:text-amber-200"
+            >
+              Missing
+            </Badge>
+          ) : null}
+        </div>
+        {!editing && (canManage || canDelete) ? (
+          <div className="flex shrink-0 items-center gap-1">
+            {canManage ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-9 touch-manipulation"
+                onClick={startEdit}
+                aria-label={`Edit ${group.zoneName} prices`}
+              >
+                <PencilIcon className="size-4" />
+              </Button>
+            ) : null}
+            {canDelete ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-9 touch-manipulation text-muted-foreground hover:text-destructive"
+                onClick={() => setDeleteOpen(true)}
+                aria-label={`Delete ${group.zoneName} pricing rules`}
+              >
+                <Trash2Icon className="size-4" />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {editing ? (
         <form onSubmit={(e) => void save(e)} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <Label className="text-[11px] text-muted-foreground">Price</Label>
-            <MoneyInput
-              value={priceInput}
-              onChange={(e) => setPriceInput(e.target.value)}
-              disabled={pending}
-              className="h-10"
-            />
+          <div
+            className={cn(
+              "grid gap-2",
+              showSedan && showMinivan ? "grid-cols-2" : "grid-cols-1",
+            )}
+          >
+            {showSedan ? (
+              <div className="flex flex-col gap-1">
+                <Label className="text-[11px] text-muted-foreground">
+                  Sedan
+                </Label>
+                <MoneyInput
+                  value={sedanInput}
+                  onChange={(e) => setSedanInput(e.target.value)}
+                  placeholder="Set price"
+                  disabled={pending}
+                  className="h-10"
+                />
+              </div>
+            ) : null}
+            {showMinivan ? (
+              <div className="flex flex-col gap-1">
+                <Label className="text-[11px] text-muted-foreground">
+                  Minivan
+                </Label>
+                <MoneyInput
+                  value={minivanInput}
+                  onChange={(e) => setMinivanInput(e.target.value)}
+                  placeholder="Set price"
+                  disabled={pending}
+                  className="h-10"
+                />
+              </div>
+            ) : null}
           </div>
           <div className="flex gap-2">
             <Button
@@ -969,51 +1345,46 @@ function RuleMobileCard({
         </form>
       ) : (
         <>
-          <div className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-sm">
-            <span className="text-xs text-muted-foreground">Price</span>
-            <span className="font-semibold tabular-nums">
-              {formatMoney(effectivePrice, rule.currency)}
-            </span>
+          <div
+            className={cn(
+              "grid gap-2 text-center text-sm",
+              showSedan && showMinivan ? "grid-cols-2" : "grid-cols-1",
+            )}
+          >
+            {showSedan ? (
+              <div className="rounded-lg bg-muted/50 px-3 py-2">
+                <p className="text-[11px] text-muted-foreground">Sedan</p>
+                <p className="font-semibold tabular-nums">
+                  {sedanPrice != null
+                    ? formatMoney(sedanPrice, group.currency)
+                    : "—"}
+                </p>
+              </div>
+            ) : null}
+            {showMinivan ? (
+              <div className="rounded-lg bg-muted/50 px-3 py-2">
+                <p className="text-[11px] text-muted-foreground">Minivan</p>
+                <p className="font-semibold tabular-nums">
+                  {minivanPrice != null
+                    ? formatMoney(minivanPrice, group.currency)
+                    : "—"}
+                </p>
+              </div>
+            ) : null}
           </div>
-
-          {canManage || canDelete ? (
-            <div className="flex gap-2">
-              {canManage ? (
-                <Button
-                  variant="outline"
-                  className="h-10 flex-1 touch-manipulation"
-                  onClick={startEdit}
-                >
-                  <PencilIcon data-icon="inline-start" />
-                  Edit price
-                </Button>
-              ) : null}
-              {canDelete ? (
-                <Button
-                  variant="outline"
-                  className="h-10 touch-manipulation text-destructive hover:text-destructive"
-                  onClick={() => setDeleteOpen(true)}
-                  aria-label={`Delete ${rule.zoneName} ${VEHICLE_LABELS[rule.vehicleType]} rule`}
-                >
-                  <Trash2Icon />
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
         </>
       )}
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete pricing rule?</AlertDialogTitle>
+            <AlertDialogTitle>Delete pricing rules?</AlertDialogTitle>
             <AlertDialogDescription>
-              Remove the {VEHICLE_LABELS[rule.vehicleType]} rule for{" "}
-              {rule.zoneName}?
+              Remove the pricing rules for {group.zoneName}?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep rule</AlertDialogCancel>
+            <AlertDialogCancel>Keep rules</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={deletePending}
@@ -1063,13 +1434,17 @@ function formatRuleSavedToast(baseMessage: string, res?: RuleSyncResponse) {
     : baseMessage
 }
 
-function RuleRow({
-  rule,
+function ZoneFareRow({
+  group,
+  showSedan,
+  showMinivan,
   canManage,
   canDelete,
   onSaved,
 }: {
-  rule: PricingRule
+  group: GroupedZoneRule
+  showSedan: boolean
+  showMinivan: boolean
   canManage: boolean
   canDelete: boolean
   onSaved: () => void
@@ -1078,11 +1453,18 @@ function RuleRow({
   const [pending, setPending] = React.useState(false)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [deletePending, setDeletePending] = React.useState(false)
-  const effectivePrice = Math.max(rule.baseFare, rule.minFare)
-  const [priceInput, setPriceInput] = React.useState(String(effectivePrice))
+  const sedanPrice = effectiveRulePrice(group.sedan)
+  const minivanPrice = effectiveRulePrice(group.minivan)
+  const [sedanInput, setSedanInput] = React.useState(
+    sedanPrice != null ? String(sedanPrice) : "",
+  )
+  const [minivanInput, setMinivanInput] = React.useState(
+    minivanPrice != null ? String(minivanPrice) : "",
+  )
 
   function startEdit() {
-    setPriceInput(String(effectivePrice))
+    setSedanInput(sedanPrice != null ? String(sedanPrice) : "")
+    setMinivanInput(minivanPrice != null ? String(minivanPrice) : "")
     setEditing(true)
   }
 
@@ -1097,21 +1479,76 @@ function RuleRow({
   }
 
   async function save() {
-    const price = Number(priceInput)
+    const ops: (() => Promise<RuleSyncResponse>)[] = []
 
-    if (!(price > 0)) {
-      toast.error("Price must be a positive number.")
+    if (showSedan && sedanInput.trim() !== "") {
+      const price = Number(sedanInput)
+      if (!(price > 0)) {
+        toast.error("Sedan price must be a positive number.")
+        return
+      }
+      if (group.sedan) {
+        if (price !== sedanPrice) {
+          ops.push(() =>
+            apiPatch<RuleSyncResponse>("/api/admin/pricing-rules", {
+              id: group.sedan!.id,
+              baseFare: price,
+              minFare: price,
+            }),
+          )
+        }
+      } else {
+        ops.push(() =>
+          apiPost<RuleSyncResponse>("/api/admin/pricing-rules", {
+            zoneId: group.zoneId,
+            vehicleType: "sedan",
+            baseFare: price,
+            minFare: price,
+          }),
+        )
+      }
+    }
+
+    if (showMinivan && minivanInput.trim() !== "") {
+      const price = Number(minivanInput)
+      if (!(price > 0)) {
+        toast.error("Minivan price must be a positive number.")
+        return
+      }
+      if (group.minivan) {
+        if (price !== minivanPrice) {
+          ops.push(() =>
+            apiPatch<RuleSyncResponse>("/api/admin/pricing-rules", {
+              id: group.minivan!.id,
+              baseFare: price,
+              minFare: price,
+            }),
+          )
+        }
+      } else {
+        ops.push(() =>
+          apiPost<RuleSyncResponse>("/api/admin/pricing-rules", {
+            zoneId: group.zoneId,
+            vehicleType: "minivan",
+            baseFare: price,
+            minFare: price,
+          }),
+        )
+      }
+    }
+
+    if (ops.length === 0) {
+      setEditing(false)
       return
     }
 
     setPending(true)
     try {
-      const res = await apiPatch<RuleSyncResponse>("/api/admin/pricing-rules", {
-        id: rule.id,
-        baseFare: price,
-        minFare: price,
-      })
-      toast.success(formatRuleSavedToast("Pricing rule updated.", res))
+      let lastRes: RuleSyncResponse | undefined
+      for (const run of ops) {
+        lastRes = await run()
+      }
+      toast.success(formatRuleSavedToast("Pricing updated.", lastRes))
       setEditing(false)
       onSaved()
     } catch (err) {
@@ -1122,9 +1559,17 @@ function RuleRow({
   }
 
   async function remove() {
+    const targets = [
+      showSedan ? group.sedan : undefined,
+      showMinivan ? group.minivan : undefined,
+    ].filter((r): r is PricingRule => Boolean(r))
+    if (targets.length === 0) return
+
     setDeletePending(true)
     try {
-      await apiDelete("/api/admin/pricing-rules", { id: rule.id })
+      for (const r of targets) {
+        await apiDelete("/api/admin/pricing-rules", { id: r.id })
+      }
       toast.success("Pricing rule deleted.")
       setDeleteOpen(false)
       onSaved()
@@ -1138,23 +1583,35 @@ function RuleRow({
   if (editing) {
     return (
       <TableRow className="bg-primary/[0.04] hover:bg-primary/[0.04]">
-        <TableCell className="pl-4 font-medium">{rule.zoneName}</TableCell>
-        <TableCell>
-          <Badge variant="secondary" className="font-normal">
-            {VEHICLE_LABELS[rule.vehicleType]}
-          </Badge>
-        </TableCell>
-        <TableCell className="text-right">
-          <MoneyInput
-            value={priceInput}
-            onChange={(e) => setPriceInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={pending}
-            autoFocus
-            aria-label="Price"
-            className="ml-auto h-8 w-28 text-right"
-          />
-        </TableCell>
+        <TableCell className="pl-4 font-medium">{group.zoneName}</TableCell>
+        {showSedan ? (
+          <TableCell className="text-right">
+            <MoneyInput
+              value={sedanInput}
+              onChange={(e) => setSedanInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              disabled={pending}
+              autoFocus
+              placeholder="Set"
+              aria-label="Sedan price"
+              className="ml-auto h-8 w-28 text-right"
+            />
+          </TableCell>
+        ) : null}
+        {showMinivan ? (
+          <TableCell className="text-right">
+            <MoneyInput
+              value={minivanInput}
+              onChange={(e) => setMinivanInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              disabled={pending}
+              autoFocus={!showSedan}
+              placeholder="Set"
+              aria-label="Minivan price"
+              className="ml-auto h-8 w-28 text-right"
+            />
+          </TableCell>
+        ) : null}
         <TableCell className="pr-4">
           <div className="flex items-center justify-end gap-1">
             <Button
@@ -1187,15 +1644,25 @@ function RuleRow({
   return (
     <>
       <TableRow>
-        <TableCell className="pl-4 font-medium">{rule.zoneName}</TableCell>
-        <TableCell>
-          <Badge variant="secondary" className="font-normal">
-            {VEHICLE_LABELS[rule.vehicleType]}
-          </Badge>
-        </TableCell>
-        <TableCell className="text-right font-medium tabular-nums">
-          {formatMoney(effectivePrice, rule.currency)}
-        </TableCell>
+        <TableCell className="pl-4 font-medium">{group.zoneName}</TableCell>
+        {showSedan ? (
+          <TableCell className="text-right font-medium tabular-nums">
+            {sedanPrice != null ? (
+              formatMoney(sedanPrice, group.currency)
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            )}
+          </TableCell>
+        ) : null}
+        {showMinivan ? (
+          <TableCell className="text-right font-medium tabular-nums">
+            {minivanPrice != null ? (
+              formatMoney(minivanPrice, group.currency)
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            )}
+          </TableCell>
+        ) : null}
         {canManage || canDelete ? (
           <TableCell className="pr-4 text-right">
             <div className="flex items-center justify-end gap-0.5">
@@ -1204,7 +1671,7 @@ function RuleRow({
                   size="icon-sm"
                   variant="ghost"
                   onClick={startEdit}
-                  aria-label={`Edit ${rule.zoneName} ${VEHICLE_LABELS[rule.vehicleType]} rule`}
+                  aria-label={`Edit ${group.zoneName} fares`}
                 >
                   <PencilIcon />
                 </Button>
@@ -1215,7 +1682,7 @@ function RuleRow({
                   variant="ghost"
                   className="text-muted-foreground hover:text-destructive"
                   onClick={() => setDeleteOpen(true)}
-                  aria-label={`Delete ${rule.zoneName} ${VEHICLE_LABELS[rule.vehicleType]} rule`}
+                  aria-label={`Delete ${group.zoneName} fares`}
                 >
                   <Trash2Icon />
                 </Button>
@@ -1227,20 +1694,20 @@ function RuleRow({
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete pricing rule?</AlertDialogTitle>
+            <AlertDialogTitle>Delete pricing rules?</AlertDialogTitle>
             <AlertDialogDescription>
-              Remove the {VEHICLE_LABELS[rule.vehicleType]} fare for{" "}
-              {rule.zoneName}. This cannot be undone.
+              Remove the pricing rules for {group.zoneName}. This cannot be
+              undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Keep rule</AlertDialogCancel>
+            <AlertDialogCancel>Keep rules</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={deletePending}
               onClick={() => void remove()}
             >
-              {deletePending ? "Deleting…" : "Delete rule"}
+              {deletePending ? "Deleting…" : "Delete rules"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1534,6 +2001,32 @@ function CityCorridorsPanel({
     })
   }, [fares, search, vehicleFilter])
 
+  const groupedFares = React.useMemo(() => {
+    const map = new Map<string, GroupedCorridorFare>()
+    for (const f of filteredFares) {
+      const pairKey = `${f.zoneAId}:${f.zoneBId}`
+      let group = map.get(pairKey)
+      if (!group) {
+        group = {
+          pairKey,
+          zoneAId: f.zoneAId,
+          zoneBId: f.zoneBId,
+          zoneAName: f.zoneAName,
+          zoneBName: f.zoneBName,
+          currency: f.currency,
+        }
+        map.set(pairKey, group)
+      }
+      group[f.vehicleType] = f
+    }
+    return Array.from(map.values())
+  }, [filteredFares])
+
+  const showSedanCol = vehicleFilter === "all" || vehicleFilter === "sedan"
+  const showMinivanCol = vehicleFilter === "all" || vehicleFilter === "minivan"
+  const corridorColSpan =
+    2 + (showSedanCol ? 1 : 0) + (showMinivanCol ? 1 : 0) + (canManage ? 1 : 0)
+
   const hasActiveFilters = search.trim().length > 0 || vehicleFilter !== "all"
 
   return (
@@ -1600,7 +2093,7 @@ function CityCorridorsPanel({
               ))}
             </div>
 
-            {fares.length > 4 ? (
+            {fares.length > 2 ? (
               <div className="relative w-full sm:w-52">
                 <SearchIcon
                   aria-hidden
@@ -1638,11 +2131,13 @@ function CityCorridorsPanel({
                 <Skeleton key={i} className="h-24 w-full rounded-lg" />
               ))}
             </div>
-          ) : filteredFares.length > 0 ? (
-            filteredFares.map((fare) => (
-              <CorridorMobileCard
-                key={fare.id}
-                fare={fare}
+          ) : groupedFares.length > 0 ? (
+            groupedFares.map((group) => (
+              <GroupedCorridorMobileCard
+                key={group.pairKey}
+                group={group}
+                showSedan={showSedanCol}
+                showMinivan={showMinivanCol}
                 canManage={canManage}
                 canDelete={canDelete}
                 onSaved={() => void mutate()}
@@ -1670,8 +2165,12 @@ function CityCorridorsPanel({
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
                 <TableHead className="pl-4">Route</TableHead>
-                <TableHead>Vehicle</TableHead>
-                <TableHead className="text-right">Price</TableHead>
+                {showSedanCol ? (
+                  <TableHead className="text-right">Sedan</TableHead>
+                ) : null}
+                {showMinivanCol ? (
+                  <TableHead className="text-right">Minivan</TableHead>
+                ) : null}
                 <TableHead>Status</TableHead>
                 {canManage ? (
                   <TableHead className="w-36 pr-4 text-right">
@@ -1684,16 +2183,18 @@ function CityCorridorsPanel({
               {isLoading ? (
                 Array.from({ length: 3 }).map((_, i) => (
                   <TableRow key={i}>
-                    <TableCell colSpan={canManage ? 5 : 4} className="pl-4">
+                    <TableCell colSpan={corridorColSpan} className="pl-4">
                       <Skeleton className="h-8 w-full" />
                     </TableCell>
                   </TableRow>
                 ))
-              ) : filteredFares.length > 0 ? (
-                filteredFares.map((fare) => (
-                  <CorridorRow
-                    key={fare.id}
-                    fare={fare}
+              ) : groupedFares.length > 0 ? (
+                groupedFares.map((group) => (
+                  <GroupedCorridorRow
+                    key={group.pairKey}
+                    group={group}
+                    showSedan={showSedanCol}
+                    showMinivan={showMinivanCol}
                     canManage={canManage}
                     canDelete={canDelete}
                     onSaved={() => void mutate()}
@@ -1701,7 +2202,7 @@ function CityCorridorsPanel({
                 ))
               ) : (
                 <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={canManage ? 5 : 4}>
+                  <TableCell colSpan={corridorColSpan}>
                     <Empty className="py-10">
                       <EmptyTitle>
                         {hasActiveFilters
@@ -1727,28 +2228,64 @@ function CityCorridorsPanel({
   )
 }
 
-function CorridorRow({
-  fare,
+type GroupedCorridorFare = {
+  pairKey: string
+  zoneAId: string
+  zoneBId: string
+  zoneAName: string
+  zoneBName: string
+  currency: string
+  sedan?: InterZoneFare
+  minivan?: InterZoneFare
+}
+
+function effectiveCorridorPrice(fare?: InterZoneFare): number | null {
+  if (!fare) return null
+  return Math.max(fare.baseFare, fare.minFare)
+}
+
+function GroupedCorridorRow({
+  group,
+  showSedan,
+  showMinivan,
   canManage,
   canDelete,
   onSaved,
 }: {
-  fare: InterZoneFare
+  group: GroupedCorridorFare
+  showSedan: boolean
+  showMinivan: boolean
   canManage: boolean
   canDelete: boolean
   onSaved: () => void
 }) {
-  const effectivePrice = Math.max(fare.baseFare, fare.minFare)
+  const sedanPrice = effectiveCorridorPrice(group.sedan)
+  const minivanPrice = effectiveCorridorPrice(group.minivan)
+  const visibleFares = [
+    showSedan ? group.sedan : undefined,
+    showMinivan ? group.minivan : undefined,
+  ].filter((f): f is InterZoneFare => Boolean(f))
+  const activeFaresCount = visibleFares.filter((f) => f.active).length
+  const anyActive = activeFaresCount > 0
+  const allActive =
+    visibleFares.length > 0 && activeFaresCount === visibleFares.length
+
   const [editing, setEditing] = React.useState(false)
-  const [priceInput, setPriceInput] = React.useState(String(effectivePrice))
+  const [sedanInput, setSedanInput] = React.useState(
+    sedanPrice != null ? String(sedanPrice) : "",
+  )
+  const [minivanInput, setMinivanInput] = React.useState(
+    minivanPrice != null ? String(minivanPrice) : "",
+  )
   const [pending, setPending] = React.useState(false)
   const [toggling, setToggling] = React.useState(false)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [deletePending, setDeletePending] = React.useState(false)
 
   React.useEffect(() => {
-    setPriceInput(String(effectivePrice))
-  }, [effectivePrice])
+    setSedanInput(sedanPrice != null ? String(sedanPrice) : "")
+    setMinivanInput(minivanPrice != null ? String(minivanPrice) : "")
+  }, [sedanPrice, minivanPrice])
 
   function handleKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Enter") {
@@ -1756,24 +2293,83 @@ function CorridorRow({
       void save()
     } else if (e.key === "Escape") {
       e.preventDefault()
-      setPriceInput(String(effectivePrice))
+      setSedanInput(sedanPrice != null ? String(sedanPrice) : "")
+      setMinivanInput(minivanPrice != null ? String(minivanPrice) : "")
       setEditing(false)
     }
   }
 
   async function save() {
-    const price = Number(priceInput)
-    if (!(price > 0)) {
-      toast.error("Price must be a positive number.")
+    const ops: (() => Promise<unknown>)[] = []
+
+    if (showSedan && sedanInput.trim() !== "") {
+      const price = Number(sedanInput)
+      if (!(price > 0)) {
+        toast.error("Sedan price must be a positive number.")
+        return
+      }
+      if (group.sedan) {
+        if (price !== sedanPrice) {
+          ops.push(() =>
+            apiPatch("/api/admin/inter-zone-fares", {
+              id: group.sedan!.id,
+              baseFare: price,
+              minFare: price,
+            }),
+          )
+        }
+      } else {
+        ops.push(() =>
+          apiPost("/api/admin/inter-zone-fares", {
+            zoneAId: group.zoneAId,
+            zoneBId: group.zoneBId,
+            vehicleType: "sedan",
+            baseFare: price,
+            minFare: price,
+          }),
+        )
+      }
+    }
+
+    if (showMinivan && minivanInput.trim() !== "") {
+      const price = Number(minivanInput)
+      if (!(price > 0)) {
+        toast.error("Minivan price must be a positive number.")
+        return
+      }
+      if (group.minivan) {
+        if (price !== minivanPrice) {
+          ops.push(() =>
+            apiPatch("/api/admin/inter-zone-fares", {
+              id: group.minivan!.id,
+              baseFare: price,
+              minFare: price,
+            }),
+          )
+        }
+      } else {
+        ops.push(() =>
+          apiPost("/api/admin/inter-zone-fares", {
+            zoneAId: group.zoneAId,
+            zoneBId: group.zoneBId,
+            vehicleType: "minivan",
+            baseFare: price,
+            minFare: price,
+          }),
+        )
+      }
+    }
+
+    if (ops.length === 0) {
+      setEditing(false)
       return
     }
+
     setPending(true)
     try {
-      await apiPatch("/api/admin/inter-zone-fares", {
-        id: fare.id,
-        baseFare: price,
-        minFare: price,
-      })
+      for (const run of ops) {
+        await run()
+      }
       toast.success("Corridor fare updated.")
       setEditing(false)
       onSaved()
@@ -1785,14 +2381,20 @@ function CorridorRow({
   }
 
   async function toggleActive() {
+    if (visibleFares.length === 0) return
+    const nextActive = !anyActive
     setToggling(true)
     try {
-      await apiPatch("/api/admin/inter-zone-fares", {
-        id: fare.id,
-        active: !fare.active,
-      })
+      for (const f of visibleFares) {
+        if (f.active !== nextActive) {
+          await apiPatch("/api/admin/inter-zone-fares", {
+            id: f.id,
+            active: nextActive,
+          })
+        }
+      }
       toast.success(
-        fare.active ? "Corridor deactivated." : "Corridor activated.",
+        nextActive ? "Corridor activated." : "Corridor deactivated.",
       )
       onSaved()
     } catch (err) {
@@ -1803,9 +2405,12 @@ function CorridorRow({
   }
 
   async function remove() {
+    if (visibleFares.length === 0) return
     setDeletePending(true)
     try {
-      await apiDelete("/api/admin/inter-zone-fares", { id: fare.id })
+      for (const f of visibleFares) {
+        await apiDelete("/api/admin/inter-zone-fares", { id: f.id })
+      }
       toast.success("Corridor deleted.")
       setDeleteOpen(false)
       onSaved()
@@ -1816,49 +2421,69 @@ function CorridorRow({
     }
   }
 
-  const routeLabel = `${fare.zoneAName} ↔ ${fare.zoneBName}`
+  const routeLabel = `${group.zoneAName} ↔ ${group.zoneBName}`
 
   return (
     <>
       <TableRow
         className={cn(
           editing && "bg-primary/[0.04] hover:bg-primary/[0.04]",
-          !fare.active && !editing && "opacity-70",
+          !anyActive && !editing && "opacity-70",
         )}
       >
         <TableCell className="pl-4 font-medium">
           <span className="inline-flex items-center gap-1.5">
-            <span>{fare.zoneAName}</span>
+            <span>{group.zoneAName}</span>
             <ArrowLeftRightIcon
               aria-hidden
               className="size-3.5 text-muted-foreground"
             />
-            <span>{fare.zoneBName}</span>
+            <span>{group.zoneBName}</span>
           </span>
         </TableCell>
+        {showSedan ? (
+          <TableCell className="text-right font-medium tabular-nums">
+            {editing ? (
+              <MoneyInput
+                className="ml-auto h-8 w-28 text-right"
+                value={sedanInput}
+                onChange={(e) => setSedanInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                disabled={pending}
+                autoFocus
+                placeholder="Set"
+                aria-label="Corridor sedan price"
+              />
+            ) : sedanPrice != null ? (
+              formatMoney(sedanPrice, group.currency)
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            )}
+          </TableCell>
+        ) : null}
+        {showMinivan ? (
+          <TableCell className="text-right font-medium tabular-nums">
+            {editing ? (
+              <MoneyInput
+                className="ml-auto h-8 w-28 text-right"
+                value={minivanInput}
+                onChange={(e) => setMinivanInput(e.target.value)}
+                onKeyDown={handleKeyDown}
+                disabled={pending}
+                autoFocus={!showSedan}
+                placeholder="Set"
+                aria-label="Corridor minivan price"
+              />
+            ) : minivanPrice != null ? (
+              formatMoney(minivanPrice, group.currency)
+            ) : (
+              <span className="text-muted-foreground">—</span>
+            )}
+          </TableCell>
+        ) : null}
         <TableCell>
-          <Badge variant="secondary" className="font-normal">
-            {VEHICLE_LABELS[fare.vehicleType]}
-          </Badge>
-        </TableCell>
-        <TableCell className="text-right font-medium tabular-nums">
-          {editing ? (
-            <MoneyInput
-              className="ml-auto h-8 w-28 text-right"
-              value={priceInput}
-              onChange={(e) => setPriceInput(e.target.value)}
-              onKeyDown={handleKeyDown}
-              disabled={pending}
-              autoFocus
-              aria-label="Corridor price"
-            />
-          ) : (
-            formatMoney(effectivePrice, fare.currency)
-          )}
-        </TableCell>
-        <TableCell>
-          <Badge variant={fare.active ? "default" : "secondary"}>
-            {fare.active ? "Active" : "Paused"}
+          <Badge variant={anyActive ? "default" : "secondary"}>
+            {allActive ? "Active" : anyActive ? "Partial" : "Paused"}
           </Badge>
         </TableCell>
         {canManage ? (
@@ -1870,7 +2495,10 @@ function CorridorRow({
                     size="icon-sm"
                     variant="ghost"
                     onClick={() => {
-                      setPriceInput(String(effectivePrice))
+                      setSedanInput(sedanPrice != null ? String(sedanPrice) : "")
+                      setMinivanInput(
+                        minivanPrice != null ? String(minivanPrice) : "",
+                      )
                       setEditing(false)
                     }}
                     disabled={pending}
@@ -1897,7 +2525,7 @@ function CorridorRow({
                     size="icon-sm"
                     variant="ghost"
                     onClick={() => setEditing(true)}
-                    aria-label={`Edit ${routeLabel} ${VEHICLE_LABELS[fare.vehicleType]} fare`}
+                    aria-label={`Edit ${routeLabel} fares`}
                   >
                     <PencilIcon className="size-4" />
                   </Button>
@@ -1907,13 +2535,13 @@ function CorridorRow({
                     disabled={toggling}
                     onClick={() => void toggleActive()}
                     aria-label={
-                      fare.active
+                      anyActive
                         ? `Pause ${routeLabel}`
                         : `Activate ${routeLabel}`
                     }
-                    title={fare.active ? "Pause corridor" : "Activate corridor"}
+                    title={anyActive ? "Pause corridor" : "Activate corridor"}
                     className={
-                      fare.active
+                      anyActive
                         ? "text-muted-foreground hover:text-foreground"
                         : "text-primary hover:text-primary"
                     }
@@ -1930,7 +2558,7 @@ function CorridorRow({
                       variant="ghost"
                       className="text-muted-foreground hover:text-destructive"
                       onClick={() => setDeleteOpen(true)}
-                      aria-label={`Delete ${routeLabel} ${VEHICLE_LABELS[fare.vehicleType]}`}
+                      aria-label={`Delete ${routeLabel}`}
                     >
                       <Trash2Icon className="size-4" />
                     </Button>
@@ -1946,8 +2574,7 @@ function CorridorRow({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete corridor?</AlertDialogTitle>
             <AlertDialogDescription>
-              Remove {routeLabel} ({VEHICLE_LABELS[fare.vehicleType]}). This
-              cannot be undone.
+              Remove {routeLabel}. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -1966,43 +2593,121 @@ function CorridorRow({
   )
 }
 
-function CorridorMobileCard({
-  fare,
+function GroupedCorridorMobileCard({
+  group,
+  showSedan,
+  showMinivan,
   canManage,
   canDelete,
   onSaved,
 }: {
-  fare: InterZoneFare
+  group: GroupedCorridorFare
+  showSedan: boolean
+  showMinivan: boolean
   canManage: boolean
   canDelete: boolean
   onSaved: () => void
 }) {
-  const effectivePrice = Math.max(fare.baseFare, fare.minFare)
+  const sedanPrice = effectiveCorridorPrice(group.sedan)
+  const minivanPrice = effectiveCorridorPrice(group.minivan)
+  const visibleFares = [
+    showSedan ? group.sedan : undefined,
+    showMinivan ? group.minivan : undefined,
+  ].filter((f): f is InterZoneFare => Boolean(f))
+  const activeFaresCount = visibleFares.filter((f) => f.active).length
+  const anyActive = activeFaresCount > 0
+  const allActive =
+    visibleFares.length > 0 && activeFaresCount === visibleFares.length
+
   const [editing, setEditing] = React.useState(false)
-  const [priceInput, setPriceInput] = React.useState(String(effectivePrice))
+  const [sedanInput, setSedanInput] = React.useState(
+    sedanPrice != null ? String(sedanPrice) : "",
+  )
+  const [minivanInput, setMinivanInput] = React.useState(
+    minivanPrice != null ? String(minivanPrice) : "",
+  )
   const [pending, setPending] = React.useState(false)
   const [deleteOpen, setDeleteOpen] = React.useState(false)
   const [deletePending, setDeletePending] = React.useState(false)
 
   function startEdit() {
-    setPriceInput(String(effectivePrice))
+    setSedanInput(sedanPrice != null ? String(sedanPrice) : "")
+    setMinivanInput(minivanPrice != null ? String(minivanPrice) : "")
     setEditing(true)
   }
 
   async function save(e?: React.FormEvent) {
     e?.preventDefault()
-    const price = Number(priceInput)
-    if (!(price > 0)) {
-      toast.error("Price must be a positive number.")
+    const ops: (() => Promise<unknown>)[] = []
+
+    if (showSedan && sedanInput.trim() !== "") {
+      const price = Number(sedanInput)
+      if (!(price > 0)) {
+        toast.error("Sedan price must be a positive number.")
+        return
+      }
+      if (group.sedan) {
+        if (price !== sedanPrice) {
+          ops.push(() =>
+            apiPatch("/api/admin/inter-zone-fares", {
+              id: group.sedan!.id,
+              baseFare: price,
+              minFare: price,
+            }),
+          )
+        }
+      } else {
+        ops.push(() =>
+          apiPost("/api/admin/inter-zone-fares", {
+            zoneAId: group.zoneAId,
+            zoneBId: group.zoneBId,
+            vehicleType: "sedan",
+            baseFare: price,
+            minFare: price,
+          }),
+        )
+      }
+    }
+
+    if (showMinivan && minivanInput.trim() !== "") {
+      const price = Number(minivanInput)
+      if (!(price > 0)) {
+        toast.error("Minivan price must be a positive number.")
+        return
+      }
+      if (group.minivan) {
+        if (price !== minivanPrice) {
+          ops.push(() =>
+            apiPatch("/api/admin/inter-zone-fares", {
+              id: group.minivan!.id,
+              baseFare: price,
+              minFare: price,
+            }),
+          )
+        }
+      } else {
+        ops.push(() =>
+          apiPost("/api/admin/inter-zone-fares", {
+            zoneAId: group.zoneAId,
+            zoneBId: group.zoneBId,
+            vehicleType: "minivan",
+            baseFare: price,
+            minFare: price,
+          }),
+        )
+      }
+    }
+
+    if (ops.length === 0) {
+      setEditing(false)
       return
     }
+
     setPending(true)
     try {
-      await apiPatch("/api/admin/inter-zone-fares", {
-        id: fare.id,
-        baseFare: price,
-        minFare: price,
-      })
+      for (const run of ops) {
+        await run()
+      }
       toast.success("Corridor fare updated.")
       setEditing(false)
       onSaved()
@@ -2014,14 +2719,20 @@ function CorridorMobileCard({
   }
 
   async function toggleActive() {
+    if (visibleFares.length === 0) return
+    const nextActive = !anyActive
     setPending(true)
     try {
-      await apiPatch("/api/admin/inter-zone-fares", {
-        id: fare.id,
-        active: !fare.active,
-      })
+      for (const f of visibleFares) {
+        if (f.active !== nextActive) {
+          await apiPatch("/api/admin/inter-zone-fares", {
+            id: f.id,
+            active: nextActive,
+          })
+        }
+      }
       toast.success(
-        fare.active ? "Corridor deactivated." : "Corridor activated.",
+        nextActive ? "Corridor activated." : "Corridor deactivated.",
       )
       onSaved()
     } catch (err) {
@@ -2032,9 +2743,12 @@ function CorridorMobileCard({
   }
 
   async function remove() {
+    if (visibleFares.length === 0) return
     setDeletePending(true)
     try {
-      await apiDelete("/api/admin/inter-zone-fares", { id: fare.id })
+      for (const f of visibleFares) {
+        await apiDelete("/api/admin/inter-zone-fares", { id: f.id })
+      }
       toast.success("Corridor deleted.")
       setDeleteOpen(false)
       onSaved()
@@ -2045,38 +2759,107 @@ function CorridorMobileCard({
     }
   }
 
-  const routeLabel = `${fare.zoneAName} ↔ ${fare.zoneBName}`
+  const routeLabel = `${group.zoneAName} ↔ ${group.zoneBName}`
 
   return (
     <div
       className={cn(
         "flex flex-col gap-3 p-4 transition-colors",
         editing && "bg-primary/[0.04]",
-        !fare.active && !editing && "opacity-75",
+        !anyActive && !editing && "opacity-75",
       )}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="font-semibold">{routeLabel}</p>
-          <Badge variant="secondary" className="mt-1 font-normal">
-            {VEHICLE_LABELS[fare.vehicleType]}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <p className="truncate font-semibold">{routeLabel}</p>
+          <Badge variant={anyActive ? "default" : "secondary"}>
+            {allActive ? "Active" : anyActive ? "Partial" : "Paused"}
           </Badge>
         </div>
-        <Badge variant={fare.active ? "default" : "secondary"}>
-          {fare.active ? "Active" : "Paused"}
-        </Badge>
+        {!editing && canManage ? (
+          <div className="flex shrink-0 items-center gap-0.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="size-9 touch-manipulation"
+              disabled={pending}
+              onClick={startEdit}
+              aria-label={`Edit ${routeLabel} fares`}
+            >
+              <PencilIcon className="size-4" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className={cn(
+                "size-9 touch-manipulation",
+                anyActive
+                  ? "text-muted-foreground hover:text-foreground"
+                  : "text-primary hover:text-primary",
+              )}
+              disabled={pending}
+              onClick={() => void toggleActive()}
+              aria-label={
+                anyActive ? `Pause ${routeLabel}` : `Activate ${routeLabel}`
+              }
+            >
+              <PowerIcon className="size-4" />
+            </Button>
+            {canDelete ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="size-9 touch-manipulation text-muted-foreground hover:text-destructive"
+                disabled={pending}
+                onClick={() => setDeleteOpen(true)}
+                aria-label={`Delete ${routeLabel}`}
+              >
+                <Trash2Icon className="size-4" />
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {editing ? (
         <form onSubmit={(e) => void save(e)} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1">
-            <Label className="text-[11px] text-muted-foreground">Price</Label>
-            <MoneyInput
-              value={priceInput}
-              onChange={(e) => setPriceInput(e.target.value)}
-              disabled={pending}
-              className="h-10"
-            />
+          <div
+            className={cn(
+              "grid gap-2",
+              showSedan && showMinivan ? "grid-cols-2" : "grid-cols-1",
+            )}
+          >
+            {showSedan ? (
+              <div className="flex flex-col gap-1">
+                <Label className="text-[11px] text-muted-foreground">
+                  Sedan
+                </Label>
+                <MoneyInput
+                  value={sedanInput}
+                  onChange={(e) => setSedanInput(e.target.value)}
+                  placeholder="Set price"
+                  disabled={pending}
+                  className="h-10"
+                />
+              </div>
+            ) : null}
+            {showMinivan ? (
+              <div className="flex flex-col gap-1">
+                <Label className="text-[11px] text-muted-foreground">
+                  Minivan
+                </Label>
+                <MoneyInput
+                  value={minivanInput}
+                  onChange={(e) => setMinivanInput(e.target.value)}
+                  placeholder="Set price"
+                  disabled={pending}
+                  className="h-10"
+                />
+              </div>
+            ) : null}
           </div>
           <div className="flex gap-2">
             <Button
@@ -2109,45 +2892,33 @@ function CorridorMobileCard({
         </form>
       ) : (
         <>
-          <div className="flex items-center justify-between rounded-lg bg-muted/50 px-3 py-2 text-sm">
-            <span className="text-xs text-muted-foreground">Price</span>
-            <span className="font-semibold tabular-nums">
-              {formatMoney(effectivePrice, fare.currency)}
-            </span>
+          <div
+            className={cn(
+              "grid gap-2 text-center text-sm",
+              showSedan && showMinivan ? "grid-cols-2" : "grid-cols-1",
+            )}
+          >
+            {showSedan ? (
+              <div className="rounded-lg bg-muted/50 px-3 py-2">
+                <p className="text-[11px] text-muted-foreground">Sedan</p>
+                <p className="font-semibold tabular-nums">
+                  {sedanPrice != null
+                    ? formatMoney(sedanPrice, group.currency)
+                    : "—"}
+                </p>
+              </div>
+            ) : null}
+            {showMinivan ? (
+              <div className="rounded-lg bg-muted/50 px-3 py-2">
+                <p className="text-[11px] text-muted-foreground">Minivan</p>
+                <p className="font-semibold tabular-nums">
+                  {minivanPrice != null
+                    ? formatMoney(minivanPrice, group.currency)
+                    : "—"}
+                </p>
+              </div>
+            ) : null}
           </div>
-
-          {canManage ? (
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="h-10 flex-1 touch-manipulation"
-                disabled={pending}
-                onClick={startEdit}
-              >
-                <PencilIcon data-icon="inline-start" />
-                Edit
-              </Button>
-              <Button
-                variant="outline"
-                className="h-10 flex-1 touch-manipulation"
-                disabled={pending}
-                onClick={() => void toggleActive()}
-              >
-                {fare.active ? "Pause" : "Activate"}
-              </Button>
-              {canDelete ? (
-                <Button
-                  variant="outline"
-                  className="h-10 touch-manipulation text-destructive hover:text-destructive"
-                  disabled={pending}
-                  onClick={() => setDeleteOpen(true)}
-                  aria-label={`Delete ${routeLabel}`}
-                >
-                  <Trash2Icon />
-                </Button>
-              ) : null}
-            </div>
-          ) : null}
         </>
       )}
 
@@ -2156,8 +2927,7 @@ function CorridorMobileCard({
           <AlertDialogHeader>
             <AlertDialogTitle>Delete corridor?</AlertDialogTitle>
             <AlertDialogDescription>
-              Remove {routeLabel} ({VEHICLE_LABELS[fare.vehicleType]}). This
-              cannot be undone.
+              Remove {routeLabel}. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
