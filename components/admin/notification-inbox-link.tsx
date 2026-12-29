@@ -1,5 +1,6 @@
 "use client"
 
+import * as React from "react"
 import Link from "next/link"
 import useSWR from "swr"
 import { InboxIcon } from "lucide-react"
@@ -21,6 +22,20 @@ export function NotificationInboxLink() {
     { refreshInterval: 15_000 },
   )
   const unread = data?.unreadCount ?? 0
+
+  // Keep the installed PWA icon badge (iOS Safari / Desktop) synced with unread count.
+  React.useEffect(() => {
+    if (!data || typeof navigator === "undefined") return
+    const nav = navigator as Navigator & {
+      setAppBadge?: (contents?: number) => Promise<void>
+      clearAppBadge?: () => Promise<void>
+    }
+    if (unread > 0) {
+      void nav.setAppBadge?.(unread).catch(() => {})
+    } else {
+      void nav.clearAppBadge?.().catch(() => {})
+    }
+  }, [data, unread])
 
   return (
     <Button

@@ -16,14 +16,29 @@ self.addEventListener("push", (event) => {
   }
 
   event.waitUntil(
-    self.registration.showNotification(data.title, {
-      body: data.body,
-      tag: data.tag,
-      renotify: true,
-      icon: "/marketing/favicon.png",
-      badge: "/marketing/favicon.png",
-      data: { url: data.url },
-    }),
+    Promise.all([
+      self.registration.showNotification(data.title, {
+        body: data.body,
+        tag: data.tag,
+        renotify: true,
+        icon: "/marketing/favicon.png",
+        badge: "/marketing/notification-badge.png",
+        data: { url: data.url },
+      }),
+      (async () => {
+        try {
+          if (self.navigator && typeof self.navigator.setAppBadge === "function") {
+            if (typeof data.badgeCount === "number" && data.badgeCount > 0) {
+              await self.navigator.setAppBadge(data.badgeCount)
+            } else {
+              await self.navigator.setAppBadge()
+            }
+          }
+        } catch {
+          // Ignore browsers/OSes where App Badging is unsupported or disallowed.
+        }
+      })(),
+    ]),
   )
 })
 

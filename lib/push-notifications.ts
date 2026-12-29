@@ -101,11 +101,22 @@ export async function sendStaffPush(
     return { sent: 0, skipped: false as const }
   }
 
+  const unreadCount = await prisma.staffNotification
+    .count({
+      where: {
+        audience,
+        ...(opts?.ownerId ? { ownerId: opts.ownerId } : {}),
+        readAt: null,
+      },
+    })
+    .catch(() => 0)
+
   const body = JSON.stringify({
     title: payload.title,
     body: payload.body,
     url: payload.url,
     tag: payload.tag ?? "staff-alert",
+    badgeCount: Math.max(1, unreadCount),
   })
 
   let sent = 0

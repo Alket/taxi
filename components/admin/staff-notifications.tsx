@@ -215,6 +215,21 @@ export function StaffNotificationManager({
   }, [])
 
   React.useEffect(() => {
+    if (audience !== "driver" || typeof navigator === "undefined") return
+    const nav = navigator as Navigator & {
+      clearAppBadge?: () => Promise<void>
+    }
+    const clear = () => {
+      if (document.visibilityState === "visible") {
+        void nav.clearAppBadge?.().catch(() => {})
+      }
+    }
+    clear()
+    document.addEventListener("visibilitychange", clear)
+    return () => document.removeEventListener("visibilitychange", clear)
+  }, [audience])
+
+  React.useEffect(() => {
     const alertsPath =
       audience === "admin"
         ? "/api/admin/bookings/alerts"
@@ -261,6 +276,7 @@ export function StaffNotificationManager({
                 body: `${booking.referenceCode}\n${booking.pickupAddress} → ${booking.dropoffAddress}`,
                 tag: `alert-${booking.id}`,
                 icon: "/marketing/favicon.png",
+                badge: "/marketing/notification-badge.png",
               })
             } catch {
               // ignore
