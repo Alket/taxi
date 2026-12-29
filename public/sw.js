@@ -1,7 +1,7 @@
 /* Staff push notifications (admin + driver). */
 self.addEventListener("push", (event) => {
   let data = {
-    title: "Albania Transfers",
+    title: "Landed Albania",
     body: "You have a new update.",
     url: "/",
     tag: "staff-alert",
@@ -20,8 +20,8 @@ self.addEventListener("push", (event) => {
       body: data.body,
       tag: data.tag,
       renotify: true,
-      icon: "/icon.svg",
-      badge: "/icon.svg",
+      icon: "/marketing/favicon.png",
+      badge: "/marketing/favicon.png",
       data: { url: data.url },
     }),
   )

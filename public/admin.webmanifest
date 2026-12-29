@@ -1,7 +1,7 @@
 {
-  "name": "Albania Transfers Admin",
+  "name": "Landed Albania Admin",
   "short_name": "Admin",
-  "description": "Admin console for Albania Transfers",
+  "description": "Admin console for Landed Albania",
   "start_url": "/admin",
   "scope": "/admin",
   "display": "standalone",
@@ -9,10 +9,16 @@
   "theme_color": "#141a24",
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/marketing/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/marketing/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

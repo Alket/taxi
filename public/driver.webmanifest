@@ -1,7 +1,7 @@
 {
-  "name": "Albania Transfers Driver",
+  "name": "Landed Albania Driver",
   "short_name": "Driver",
-  "description": "Driver dashboard for Albania Transfers",
+  "description": "Driver dashboard for Landed Albania",
   "start_url": "/driver",
   "scope": "/driver",
   "display": "standalone",
@@ -9,10 +9,16 @@
   "theme_color": "#141a24",
   "icons": [
     {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/marketing/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/marketing/favicon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

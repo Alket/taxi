@@ -260,7 +260,7 @@ export function StaffNotificationManager({
               await reg?.showNotification(title, {
                 body: `${booking.referenceCode}\n${booking.pickupAddress} → ${booking.dropoffAddress}`,
                 tag: `alert-${booking.id}`,
-                icon: "/icon.svg",
+                icon: "/marketing/favicon.png",
               })
             } catch {
               // ignore
